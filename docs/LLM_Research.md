@@ -29,22 +29,33 @@ qwen3:32b-q4 pulled. Full config doc: D:\src\docs\Laptop-Setup-2026-12-04.md.
 
 ## 5. Gates
 G0 hardware validation — DONE 2026-12-05.
-G1 baseline: 27 public questions, qwen3:14b zero-shot — DONE 2026-12-05: 26/27 submitted,
-324,662 in / 102,243 out tokens (aggregated per question; ~1.12M only if summing per-turn
-total_input_tokens, which double-counts context across turns), 0 rate-limit errors.
-q008 failed on context overflow (see patch 6; that run predates the fix, not yet rerun).
-Artifacts: logs/g1-baseline-v2/**/result.json in D:\src\finance-agent-v2.
-G2: aggregate results + local-judge scoring vs rubrics — DONE 2026-12-06:
-results/g1-summary.md. Headline: partial credit 0.035 over the 26 judged answers (0.034
-over all 27), accuracy 0/26 — zero full-credit answers. Dominant failure modes: hedged /
-refusal answers plus a dealbreaker failure in nearly every category; only General
-Qualitative (avg 0.121) and Precedents (avg 0.185) earned partial credit. Local judge is
-the same 14B model that produced the answers, so treat these numbers as directional until
-the frontier-jury confirmation run. NOTE: "success=true" in result.json means an answer
-was submitted, NOT that it's correct — scoring against rubrics is required.
+G1 baseline (WSL/Ollama runtime): 27 public questions, qwen3:14b zero-shot — DONE
+2026-12-05: 26/27 submitted, 324,662 in / 102,243 out tokens (aggregated per question;
+~1.12M only if summing per-turn total_input_tokens, which double-counts context across
+turns), 0 rate-limit errors. q008 failed on context overflow (see patch 6; that run
+predates the fix, not yet rerun). Artifacts: logs/g1-baseline-v2/**/result.json.
+G1 initial scoring — DONE 2026-12-06: results/g1-summary.md. Headline: partial credit
+0.035 over the 26 judged answers (0.034 over all 27), accuracy 0/26 — zero full-credit
+answers. Dominant failure modes: hedged / refusal answers plus a dealbreaker failure in
+nearly every category; only General Qualitative (avg 0.121) and Precedents (avg 0.185)
+earned partial credit. Local judge is the same 14B model that produced the answers, so
+treat these numbers as directional until the frontier-jury confirmation run. NOTE:
+"success=true" in result.json means an answer was submitted, NOT that it's correct —
+scoring against rubrics is required.
+G1-W (NEW, Windows/LM Studio runtime): same 27 public questions on mistral-nemo-12b
+(mistral-nemo-instruct-2407, Q4, 64K context) served by LM Studio on Windows native.
+Rationale: WSL/Ollama hit memory constraints; the LM Studio run is a NEW BASELINE on the
+new runtime, NOT a comparable re-run of G1 (harness patches + model + runtime all changed).
+Logs: logs/g1w-v1/ (use this name; early smoke runs used logs/g2-smoke*, logs/par2..4).
+G2: head-to-head — aggregate + local-judge scoring of G1 vs G1-W vs rubrics
+(data/public.csv), report delta per category. THEN one frontier-jury confirmation run.
 G3: LoRA fine-tune (7–14B) on clean data (licensed validation split or synthetic
 EDGAR-derived tasks; NEVER the private test set), re-eval zero-shot, report delta.
 G4: draft, arXiv preprint + workshop/applied submission, months 8–12.
+
+Naming decision (2026-12-16): do NOT rename G1 to G0 (G0 is already hardware validation)
+and do NOT archive/delete G1 (git history + results/g1-summary.md preserve it). G1 =
+WSL/Ollama baseline, G1-W = Windows/LM Studio baseline, G2 = comparison of the two.
 
 ## 6. Harness patches (already applied in D:\src\finance-agent-v2 — do not re-clone over)
 1. finance_agent/tools.py: EDGARSearch uses SEC free EDGAR FTS
@@ -66,17 +77,52 @@ G4: draft, arXiv preprint + workshop/applied submission, months 8–12.
    plain BadRequestError, not MaxContextWindowExceededError), so context overflow no
    longer kills the run (addresses the failure mode that killed q008 in g1-baseline-v2;
    that run predates the patch — fix not yet confirmed by a rerun).
+7. finance_agent/get_agent.py: CUSTOM_CONTEXT_WINDOW env var (default 40960) replaces the
+   hardcoded context_window. When CUSTOM_ENDPOINT is set, get_raw_model leaves
+   _metadata=None (input_context_window would be None and client-side truncation would
+   silently never engage), so create_llm now builds a minimal ModelConfig in that case.
+8. finance_agent/get_agent.py: context-overflow recovery matches CONTEXT_OVERFLOW_MARKERS
+   (Ollama "exceeds the available context size", llama.cpp/LM Studio "prompt is too long" /
+   "exceeds the maximum context size", ...) instead of the Ollama-only string.
+9. finance_agent/get_agent.py: with CUSTOM_ENDPOINT, tool call id/call_id are remapped in
+   place to 9-char alphanumeric across RawResponse items (responses-API list form and
+   completions tool_calls) and ToolResult — llama.cpp Mistral templates reject other IDs.
+   Turn nudges are merged into at most one message, and when the last history item is a
+   ToolResult the nudge is appended to the tool result text instead of a user TextInput —
+   llama.cpp templates reject user-after-tool / consecutive same-role messages.
+
+LM Studio findings (2026-12-16, Windows native, RTX Spark N1X 31 GB):
+- Server: `lms server start` → port 1234, no API key needed (CUSTOM_API_KEY=lm-studio).
+  The internal backend port (e.g. 51181) requires a key — do not use it.
+- Model id: use the `openai/` provider prefix (e.g. openai/mistral-nemo-instruct-2407);
+  `mistralai/` routes to the Mistral SDK which double-appends /v1 → POST /v1/v1/... 400.
+  Avoid `:` in the model id — it lands in log dir names and breaks Windows paths.
+- Load with matching context: `lms load <model> --context-length 65536`; the plain load
+  defaults to 8192. Set CUSTOM_CONTEXT_WINDOW to the same value.
+- PYTHONIOENCODING=utf-8 needed in Git Bash (console is cp1252; UnicodeEncodeError on ↵).
+- Parallelism smoke (4 questions, 5 turns): par 2 ≈ 3m49s, par 3 ≈ 3m09s, par 4 ≈ 5m09s;
+  GPU mem peaked 27.6/31.2 GB even at par 4 (weights shared, KV scales per sequence).
+  par 4 was SLOWER than par 3 (contention). Recommendation: par 2 for full runs; par 3
+  borderline — at 15 turns/64K context KV grows and par 3/4 risk OOM mid-run.
 
 
 ## 7. Runbook
+WSL/Ollama (legacy G1 runtime):
 cd /mnt/d/src/finance-agent-v2 (WSL Ubuntu)
 export CUSTOM_ENDPOINT=http://localhost:11434/v1 CUSTOM_API_KEY=ollama
 nohup uv run --no-sync finance-agent --question-file data/public.txt \
   --model openai/qwen3-14b-ctx128k --max-turns 15 --parallelism 2 \
   --log-dir logs/<run-name> > /tmp/<run>.log 2>&1 &
 
-Gotchas: --output-dir requires --task-id (skip it); model needs provider/ prefix;
-use `uv run --no-sync` (nvidia-cusparselt-cu12 wheel metadata bug); PyTorch on ARM64
+Windows/LM Studio (G1-W runtime, primary from 2026-12-16):
+cd D:\src\finance-agent-v2
+lms server start                      # port 1234; lms load <model> --context-length 65536 first
+$env:PYTHONIOENCODING="utf-8"; $env:CUSTOM_ENDPOINT="http://127.0.0.1:1234/v1"; $env:CUSTOM_API_KEY="lm-studio"; $env:CUSTOM_CONTEXT_WINDOW="65536"
+.venv\Scripts\finance-agent --question-file data\public.txt --model openai/mistral-nemo-instruct-2407 --max-turns 15 --parallelism 2 --log-dir logs\g1w-v1
+
+Gotchas: --output-dir requires --task-id (skip it); model needs provider/ prefix (openai/,
+NOT mistralai/ — see section 6); no `:` in the model id (breaks Windows log paths);
+use `uv run --no-sync` in WSL (nvidia-cusparselt-cu12 wheel metadata bug); PyTorch on ARM64
 needs the explicit cu128 index; WSL is NAT mode (Ollama must run inside WSL);
 keys live in repo .env (TAVILY/SEC_EDGAR/PRICING_DATA_API_KEY) — never commit .env.
 
