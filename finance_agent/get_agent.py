@@ -1,9 +1,10 @@
+import hashlib
 import os
 from pathlib import Path
 
 from model_library.agent import Agent, AgentConfig, AgentHooks, TimeLimit, ToolCallRecord, TurnLimit, TurnResult, default_before_query, truncate_oldest
 from model_library.base import LLM, LLMConfig, RawResponse, TextInput
-from model_library.base.input import InputItem, SystemInput
+from model_library.base.input import InputItem, SystemInput, ToolResult
 from model_library.exceptions import MaxContextWindowExceededError
 from model_library.registry_utils import get_raw_model, get_registry_model
 from pydantic import BaseModel, SecretStr
@@ -182,7 +183,49 @@ def get_agent(
     #   and default_determine_answer finds the done record before reaching the text fallback.
 
     turn_counter = {"n": 0}
-     
+
+    def _sanitize_local_tool_call_ids(history: list[InputItem]) -> None:
+        """Remap tool call IDs to 9-char alphanumeric for local servers.
+
+        llama.cpp chat templates (e.g. Mistral's) reject tool call IDs that are
+        not exactly 9 alphanumeric chars, and LM Studio returns 32-char IDs, so the
+        second request fails template rendering. Remap in place, consistently
+        across RawResponse tool_calls and ToolResult, so provider-side validation
+        (tool_call_id must match a preceding tool call) still passes. Only applied
+        with CUSTOM_ENDPOINT — real providers require server-issued IDs unchanged.
+        """
+        if not os.environ.get("CUSTOM_ENDPOINT"):
+            return
+        mapping: dict[str, str] = {}
+
+        def sanitize(old: str) -> str:
+            if not old:
+                return old
+            if old not in mapping:
+                clean = "".join(c for c in old if c.isalnum())
+                mapping[old] = clean[:9] if len(clean) == 9 else hashlib.md5(old.encode()).hexdigest()[:9]
+            return mapping[old]
+
+        for item in history:
+            if isinstance(item, RawResponse):
+                # Responses API path: response is a list of items, one of which
+                # is a ResponseFunctionToolCall carrying id/call_id.
+                responses = item.response if isinstance(item.response, list) else [item.response]
+                for resp in responses:
+                    for attr in ("id", "call_id"):
+                        old = getattr(resp, attr, None)
+                        if isinstance(old, str) and old:
+                            setattr(resp, attr, sanitize(old))
+                    tool_calls = getattr(resp, "tool_calls", None)
+                    if tool_calls:
+                        for call in tool_calls:
+                            if call.id:
+                                call.id = sanitize(call.id)
+            elif isinstance(item, ToolResult):
+                item.tool_call.id = sanitize(item.tool_call.id)
+                if item.tool_call.call_id:
+                    item.tool_call.call_id = sanitize(item.tool_call.call_id)
+
     def _before_query(history: list[InputItem], last_error: Exception | None) -> list[InputItem]:
         """Truncate on context window overflow, re-raise all other errors (stops the loop).
 
@@ -190,16 +233,17 @@ def get_agent(
         max_turns, instruct the model to submit its best current answer now, so a
         looping model still produces a submittable answer instead of MaxTurnsExceeded.
         """
+        _sanitize_local_tool_call_ids(history)
         turn_counter["n"] += 1
+        nudges: list[str] = []
         if parameters.max_turns:
             remaining = parameters.max_turns - turn_counter["n"]
             if 0 <= remaining <= 2:
-                history.append(TextInput(text=(
+                nudges.append(
                     f"Only {remaining} turn(s) left before the run ends. "
                     "You MUST call `submit_final_result` now with your best current answer; "
                     "do not start new tool calls."
-                )))
-                
+                )
         if isinstance(last_error, MaxContextWindowExceededError):
             return truncate_oldest(history)
         # Local servers report context overflow as a plain 400 BadRequestError, not
@@ -210,11 +254,21 @@ def get_agent(
         ):
             return truncate_oldest(history)
         if history and isinstance(history[-1], RawResponse):
-            history.append(TextInput(text=(
+            nudges.append(
                 "Your last response produced no tool call. "
                 "Call `submit_final_result` if you have a final result, "
                 "otherwise continue with the next tool call."
-            )))
+            )
+        # Local chat templates (llama.cpp/Mistral) reject consecutive same-role
+        # messages and a user message directly after a tool result. So append at
+        # most one nudge: as a user TextInput normally, but if the last history
+        # item is a ToolResult, ride the nudge inside the tool result text instead.
+        if nudges:
+            nudge = "\n\n".join(nudges)
+            if history and isinstance(history[-1], ToolResult) and isinstance(history[-1].result, str):
+                history[-1].result += "\n\n" + nudge
+            else:
+                history.append(TextInput(text=nudge))
         return default_before_query(history, last_error)
 
     def _on_tool_result(record: ToolCallRecord, state: dict) -> None:
