@@ -2,7 +2,7 @@ import hashlib
 import os
 from pathlib import Path
 
-from model_library.agent import Agent, AgentConfig, AgentHooks, TimeLimit, ToolCallRecord, TurnLimit, TurnResult, default_before_query, truncate_oldest
+from model_library.agent import Agent, AgentConfig, AgentHooks, ErrorTurn, TimeLimit, ToolCallRecord, TurnLimit, TurnResult, default_before_query, default_determine_answer, truncate_oldest
 from model_library.base import LLM, LLMConfig, RawResponse, TextInput
 from model_library.base.input import InputItem, SystemInput, ToolResult
 from model_library.exceptions import MaxContextWindowExceededError
@@ -320,6 +320,29 @@ def get_agent(
                 history.append(TextInput(text=nudge))
         return default_before_query(history, last_error)
 
+    def _determine_answer(state: dict, turns: list, final_error) -> str:
+        """Default extraction, plus a fallback so a run that ends on an error
+        (e.g. MaxTurnsExceeded) still submits its best available answer instead
+        of "": a submit_final_result tool call from any turn, else the last
+        non-empty assistant text. (Harness patch, docs section 6.)
+        """
+        answer = default_determine_answer(state, turns, final_error)
+        if answer:
+            return answer
+        for turn in reversed(turns):
+            if isinstance(turn, ErrorTurn):
+                continue
+            for rec in turn.tool_call_records:
+                if rec.tool_output.done:
+                    return rec.tool_output.output
+        for turn in reversed(turns):
+            if isinstance(turn, ErrorTurn) or turn.query_result is None:
+                continue
+            text = (turn.query_result.output_text or "").strip()
+            if text:
+                return text
+        return ""
+
     def _on_tool_result(record: ToolCallRecord, state: dict) -> None:
         if record.error and record.error.type == "RetryExhaustedError":
             raise RetryExhaustedError(record.error.message)
@@ -345,5 +368,6 @@ def get_agent(
             before_query=_before_query,
             should_stop=_should_stop,
             on_tool_result=_on_tool_result,
+            determine_answer=_determine_answer,
         ),
     )
