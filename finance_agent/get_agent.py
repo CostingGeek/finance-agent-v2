@@ -25,6 +25,18 @@ from .tools import (
 
 MAX_TIME_SECONDS = 2 * 60 * 60  # 2 hours
 
+# Substrings local servers use when a request overflows the context window.
+# Ollama says "exceeds the available context size"; llama.cpp (LM Studio) says
+# "prompt is too long" / "exceeds the maximum context size". All are raised as
+# plain 400 errors, not MaxContextWindowExceededError.
+CONTEXT_OVERFLOW_MARKERS = (
+    "exceeds the available context size",
+    "exceeds the maximum context size",
+    "prompt is too long",
+    "context window exceeded",
+    "input length exceeds",
+)
+
 
 class Parameters(BaseModel):
     model_name: str
@@ -91,15 +103,33 @@ def create_llm(parameters: Parameters) -> LLM:
     #return get_raw_model(parameters.model_name, config=config)
     
     llm = get_raw_model(parameters.model_name, config=config)
-    # Ollama clamps num_ctx to the GGUF native max (40960 for qwen3:14b), so tell
-    # the client the real input window to make its truncation engage before sending.
-    from model_library.register_models import ModelConfig, Properties
+    # Local servers (Ollama, LM Studio/llama.cpp) clamp the context to the GGUF
+    # native max, so tell the client the real input window to make its truncation
+    # engage before sending. CUSTOM_CONTEXT_WINDOW overrides the 40960 default
+    # (qwen3:14b's native clamp) for models served with a different window.
+    # get_raw_model leaves _metadata None, which makes input_context_window None
+    # and disables client-side truncation entirely, so build a minimal config.
+    from model_library.register_models import ModelConfig, Properties, Supports
+    context_window = int(os.environ.get("CUSTOM_CONTEXT_WINDOW", "40960"))
     meta = llm._metadata
     if isinstance(meta, ModelConfig):
         if meta.properties is not None:
-            meta.properties.context_window = 40960
+            meta.properties.context_window = context_window
         else:
-            meta.properties = Properties(context_window=40960, max_tokens=8192)
+            meta.properties = Properties(context_window=context_window, max_tokens=8192, reasoning_model=False)
+    else:
+        llm._metadata = ModelConfig(
+            company="custom",
+            label=parameters.model_name,
+            open_source=True,
+            supports=Supports(tools=True),
+            properties=Properties(context_window=context_window, max_tokens=8192, reasoning_model=False),
+            costs_per_million_token=None,
+            provider_endpoint=endpoint,
+            provider_name="custom",
+            full_key=parameters.model_name,
+            slug=parameters.model_name.replace("/", "_"),
+        )
     return llm
 
 
@@ -172,10 +202,12 @@ def get_agent(
                 
         if isinstance(last_error, MaxContextWindowExceededError):
             return truncate_oldest(history)
-        # Ollama reports context overflow as a plain 400 BadRequestError, not
+        # Local servers report context overflow as a plain 400 BadRequestError, not
         # MaxContextWindowExceededError; treat it the same — drop the oldest history
         # and let the run continue instead of dying. (Harness patch, docs section 6.)
-        if last_error is not None and "exceeds the available context size" in str(last_error):
+        if last_error is not None and any(
+            marker in str(last_error).lower() for marker in CONTEXT_OVERFLOW_MARKERS
+        ):
             return truncate_oldest(history)
         if history and isinstance(history[-1], RawResponse):
             history.append(TextInput(text=(
