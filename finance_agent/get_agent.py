@@ -226,6 +226,54 @@ def get_agent(
                 if item.tool_call.call_id:
                     item.tool_call.call_id = sanitize(item.tool_call.call_id)
 
+    def _render_role(item: InputItem) -> str | None:
+        # How LM Studio renders the item in the chat template when converting the
+        # Responses-API input: developer/system -> system, TextInput -> user,
+        # ToolResult (function_call_output) -> user, RawResponse (assistant
+        # message / function_call) -> assistant.
+        if isinstance(item, SystemInput):
+            return "system"
+        if isinstance(item, (TextInput, ToolResult)):
+            return "user"
+        if isinstance(item, RawResponse):
+            return "assistant"
+        return None
+
+    def _enforce_alternation(history: list[InputItem]) -> list[InputItem]:
+        """Merge consecutive history items that render as the same chat role.
+
+        Mistral's chat template (via LM Studio) requires strict user/assistant
+        alternation after the system message, so two RawResponses in a row
+        (assistant, assistant), two TextInputs (user, user), or a TextInput right
+        after a ToolResult (user, user) fail template rendering with a Jinja
+        400 "roles must alternate". Merge them before sending. Only applied
+        with CUSTOM_ENDPOINT — real providers accept any ordering.
+        """
+        if not os.environ.get("CUSTOM_ENDPOINT"):
+            return history
+        out: list[InputItem] = []
+        for item in history:
+            if out:
+                last = out[-1]
+                if _render_role(last) is not None and _render_role(last) == _render_role(item):
+                    if isinstance(last, TextInput) and isinstance(item, TextInput):
+                        last.text += "\n\n" + item.text
+                        continue
+                    if (
+                        isinstance(last, ToolResult)
+                        and isinstance(item, TextInput)
+                        and isinstance(last.result, str)
+                    ):
+                        last.result += "\n\n" + item.text
+                        continue
+                    if isinstance(last, RawResponse) and isinstance(item, RawResponse):
+                        a = last.response if isinstance(last.response, list) else [last.response]
+                        b = item.response if isinstance(item.response, list) else [item.response]
+                        last.response = a + b
+                        continue
+            out.append(item)
+        return out
+
     def _before_query(history: list[InputItem], last_error: Exception | None) -> list[InputItem]:
         """Truncate on context window overflow, re-raise all other errors (stops the loop).
 
@@ -234,6 +282,7 @@ def get_agent(
         looping model still produces a submittable answer instead of MaxTurnsExceeded.
         """
         _sanitize_local_tool_call_ids(history)
+        history = _enforce_alternation(history)
         turn_counter["n"] += 1
         nudges: list[str] = []
         if parameters.max_turns:
