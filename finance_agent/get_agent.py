@@ -88,7 +88,19 @@ def create_llm(parameters: Parameters) -> LLM:
             "supports_temperature": False,
         }
     )
-    return get_raw_model(parameters.model_name, config=config)
+    #return get_raw_model(parameters.model_name, config=config)
+    
+    llm = get_raw_model(parameters.model_name, config=config)
+    # Ollama clamps num_ctx to the GGUF native max (40960 for qwen3:14b), so tell
+    # the client the real input window to make its truncation engage before sending.
+    from model_library.register_models import ModelConfig, Properties
+    meta = llm._metadata
+    if isinstance(meta, ModelConfig):
+        if meta.properties is not None:
+            meta.properties.context_window = 40960
+        else:
+            meta.properties = Properties(context_window=40960, max_tokens=8192)
+    return llm
 
 
 def get_agent(
@@ -139,13 +151,31 @@ def get_agent(
     #   _should_stop=False means the only clean exit (no final_error) is the done tool break,
     #   and default_determine_answer finds the done record before reaching the text fallback.
 
+    turn_counter = {"n": 0}
+     
     def _before_query(history: list[InputItem], last_error: Exception | None) -> list[InputItem]:
         """Truncate on context window overflow, re-raise all other errors (stops the loop).
 
-        Also injects a nudge to call a tool when the previous turn had no tool calls
-        (last item in history is a RawResponse, meaning no ToolResult was appended).
+        Deadline nudge (harness patch, docs section 6): when few turns remain before
+        max_turns, instruct the model to submit its best current answer now, so a
+        looping model still produces a submittable answer instead of MaxTurnsExceeded.
         """
+        turn_counter["n"] += 1
+        if parameters.max_turns:
+            remaining = parameters.max_turns - turn_counter["n"]
+            if 0 <= remaining <= 2:
+                history.append(TextInput(text=(
+                    f"Only {remaining} turn(s) left before the run ends. "
+                    "You MUST call `submit_final_result` now with your best current answer; "
+                    "do not start new tool calls."
+                )))
+                
         if isinstance(last_error, MaxContextWindowExceededError):
+            return truncate_oldest(history)
+        # Ollama reports context overflow as a plain 400 BadRequestError, not
+        # MaxContextWindowExceededError; treat it the same — drop the oldest history
+        # and let the run continue instead of dying. (Harness patch, docs section 6.)
+        if last_error is not None and "exceeds the available context size" in str(last_error):
             return truncate_oldest(history)
         if history and isinstance(history[-1], RawResponse):
             history.append(TextInput(text=(

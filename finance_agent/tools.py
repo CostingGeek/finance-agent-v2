@@ -1,4 +1,6 @@
 import asyncio
+import functools
+import hashlib
 import json
 import logging
 import math
@@ -6,6 +8,7 @@ import os
 import re
 from collections.abc import Awaitable, Callable
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import aiohttp
@@ -27,6 +30,49 @@ from .key_rotator import KeyRotator, get_rotator
 
 
 MAX_END_DATE = "2026-03-01"
+
+# Disk cache for read-only search tools (edgar_search, web_search). Repeated identical
+# queries — common when the agent retries or re-asks across questions — are served from
+# disk instead of hitting the API, which keeps tool latency down and avoids rate limits.
+# Set TOOL_CACHE_DIR=off to disable. (Harness patch, see docs/LLM_Research.md section 6.)
+TOOL_CACHE_DIR = os.environ.get("TOOL_CACHE_DIR", "cache")
+
+
+def _tool_disk_cache(tool_name: str) -> Callable:
+    """Cache a Tool.execute's ToolOutput on disk, keyed by the tool name + args."""
+
+    def decorator(fn: Callable) -> Callable:
+        @functools.wraps(fn)
+        async def wrapper(self, args: dict[str, Any], state: dict[str, Any], logger: logging.Logger):
+            if TOOL_CACHE_DIR.lower() in ("", "off"):
+                return await fn(self, args, state, logger)
+            key = hashlib.sha256(
+                json.dumps([tool_name, args], sort_keys=True, default=str).encode()
+            ).hexdigest()
+            cache_file = Path(TOOL_CACHE_DIR) / tool_name / f"{key}.json"
+            if cache_file.exists():
+                try:
+                    payload = json.loads(cache_file.read_text(encoding="utf-8"))
+                    logger.info(f"{tool_name} cache hit ({key[:12]})")
+                    return ToolOutput(**payload)
+                except Exception as e:
+                    logger.warning(f"{tool_name} cache read failed, re-executing: {e}")
+            result = await fn(self, args, state, logger)
+            if not result.error:  # only cache successful outputs
+                try:
+                    cache_file.parent.mkdir(parents=True, exist_ok=True)
+                    cache_file.write_text(
+                        json.dumps(result.model_dump(mode="json")), encoding="utf-8"
+                    )
+                except Exception as e:
+                    logger.warning(f"{tool_name} cache write failed: {e}")
+            return result
+
+        return wrapper
+
+    return decorator
+
+
 VALID_TOOLS = [
     "web_search",
     "retrieve_information",
@@ -243,6 +289,7 @@ class TavilyWebSearch(Tool):
 
         return response.get("results", [])
 
+    @_tool_disk_cache("web_search")
     async def execute(
         self, args: dict[str, Any], state: dict[str, Any], logger: logging.Logger
     ) -> ToolOutput:
@@ -295,9 +342,9 @@ class EDGARSearch(Tool):
         },
         "top_n_results": {
             "type": "integer",
-            "description": "(optional) Return only the first N results out of 100 from the page. If not provided, all 100 results will be returned. E.g. if page is 2, and top_n_results is 10, you will receive results 100 to 110.",
+            "description": "(optional) Return only the first N results out of 100 from the page. If not provided, the first 20 results are returned. E.g. if page is 2, and top_n_results is 10, you will receive results 100 to 110.",
             "maximum": 100,
-            "default": 100,
+            "default": 20,
         },
     }
     required = ["search_query"]
@@ -313,7 +360,10 @@ class EDGARSearch(Tool):
             self._key_rotator = KeyRotator([sec_api_key])
         else:
             self._key_rotator = get_rotator("SEC_EDGAR_API_KEY")
-        self.sec_api_url: str = "https://api.sec-api.io/full-text-search"
+        # Env-overridable so a local caching proxy can sit in front of EDGAR. (Harness patch.)
+        self.sec_api_url: str = os.environ.get(
+            "SEC_API_URL", "https://efts.sec.gov/LATEST/search-index"
+        )
 
     @retry_with_policy({429: 20, 503: 20})
     async def _execute_search(
@@ -321,7 +371,7 @@ class EDGARSearch(Tool):
         search_query: str,
         start_date: str = "1900-01-01",
         end_date: str = MAX_END_DATE,
-        top_n_results: int = 100,
+        top_n_results: int = 20,
         page: int = 1,
         form_types: list[str] | str | None = None,
         ciks: list[str] | str | None = None,
@@ -362,24 +412,50 @@ class EDGARSearch(Tool):
         if ciks:
             payload["ciks"] = ciks
 
-        async with self._key_rotator.acquire() as key:
-            headers = {
-                "Content-Type": "application/json",
-                "Authorization": key,
-            }
+        params: dict[str, str] = {
+            "q": search_query,
+            "from": str((page - 1) * 100),
+            "size": "100",
+            "sort": "file_date:desc",
+            "dateRange": "custom",
+            "startdt": start_date,
+            "enddt": end_date,
+        }
+        if form_types:
+            params["forms"] = ",".join(form_types)
+        if ciks:
+            params["ciks"] = ",".join(str(c).lstrip("0") or "0" for c in ciks)
 
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    self.sec_api_url, json=payload, headers=headers
-                ) as response:
-                    response.raise_for_status()
-                    result = await response.json()
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                self.sec_api_url,
+                params=params,
+                headers={"User-Agent": "Julien D <your-real-email>"},
+            ) as response:
+                response.raise_for_status()
+                raw = await response.json()
+
+        hits = raw.get("hits", {}).get("hits", [])
+        result = {
+            "total": {"value": raw.get("hits", {}).get("total", {}).get("value", 0)},
+            "filings": [
+                {
+                    "accessionNo": h.get("_source", {}).get("adsh", ""),
+                    "cik": str(h.get("_source", {}).get("cik", "")),
+                    "formType": h.get("_source", {}).get("file_type", ""),
+                    "filedAt": h.get("_source", {}).get("file_date", ""),
+                    "companyNameLong": (h.get("_source", {}).get("display_names") or [""])[0],
+                }
+                for h in hits
+            ],
+        }
 
         results = result.get("filings", [])
         results = results[: int(top_n_results)]
 
         return results
 
+    @_tool_disk_cache("edgar_search")
     async def execute(
         self, args: dict[str, Any], state: dict[str, Any], logger: logging.Logger
     ) -> ToolOutput:
