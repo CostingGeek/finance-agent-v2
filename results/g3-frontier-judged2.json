@@ -1,0 +1,508 @@
+{
+ "q001": {
+  "type": "General Qualitative Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/9",
+  "reasons": [
+   "Answer does not mention the Falcon platform or its AI-native architecture",
+   "Answer does not mention Charlotte AI or its function as a generative AI security analyst",
+   "Answer does not mention Falcon AIDR or its role in securing customer AI usage",
+   "Answer does not discuss AI adoption as a demand driver for the Falcon platform",
+   "Answer does not identify adversarial AI as a risk factor",
+   "Answer does not mention regulatory and compliance risks related to AI",
+   "Answer does not address execution risks related to evolving AI capabilities",
+   "Answer does not conclude that management frames AI as a tailwind driving platform demand",
+   "Answer does not conclude that management refers to AI as a new product category"
+  ]
+ },
+ "q002": {
+  "type": "General Qualitative Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/7",
+  "reasons": [
+   "MAR U.S. room nights percentage not provided",
+   "MAR global room nights percentage not provided",
+   "WH U.S. check-ins percentage not provided",
+   "WH global check-ins percentage not provided",
+   "MAR co-branded credit card funding source not mentioned",
+   "WH loyalty program funding mechanism not described",
+   "No conclusion that MAR is better positioned (must_pass criterion failed)"
+  ]
+ },
+ "q003": {
+  "type": "General Qualitative Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/7",
+  "reasons": [
+   "EA criterion 1: missing explicit statement about PC/console/mobile competitors and large diversified companies outspending EA.",
+   "EA criterion 2: missing statement that EA competes with movies, TV, social media, and music.",
+   "TTWO criterion 3: TTWO not mentioned at all.",
+   "TTWO criterion 4 (must_pass): no mention of TTWO competing with Sony, Microsoft, Nintendo.",
+   "TTWO criterion 5: no mention of retail shelf space/promotional resources competition.",
+   "TTWO criterion 6 (must_pass): no mention of TTWO competing with motion pictures, TV, social networking, etc.",
+   "Conclusion criterion: no conclusion that TTWO provides more detailed disclosure."
+  ]
+ },
+ "q004": {
+  "type": "General Quantitative Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "1/4",
+  "reasons": [
+   "CRWD 2-year revenue CAGR of 32.82% not provided",
+   "PANW 2-year revenue CAGR of 15.67% not provided",
+   "1,715 basis points difference not stated (must_pass criterion failed)"
+  ]
+ },
+ "q005": {
+  "type": "General Quantitative Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/8",
+  "reasons": [
+   "2021 Adjusted EBITDAR value not provided",
+   "2022 Adjusted EBITDAR value not provided",
+   "2023 Adjusted EBITDAR value not provided",
+   "2024 Adjusted EBITDAR value not provided",
+   "2024 YoY growth rate not provided",
+   "2023 YoY growth rate not provided",
+   "2022 YoY growth rate not provided",
+   "3-year CAGR not provided (must_pass criterion failed)"
+  ]
+ },
+ "q006": {
+  "type": "General Quantitative Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/8",
+  "reasons": [
+   "HD fiscal year 2024 contained 371 actual days: not stated",
+   "LOW fiscal year 2024 contained 364 actual days: not stated",
+   "HD average merchandise inventories for fiscal year 2024 and fiscal year 2023 is $22,213.50 million: not stated",
+   "HD days inventory outstanding is 77.60 days: not stated (must_pass)",
+   "LOW average merchandise inventories for fiscal year 2024 and fiscal year 2023 is $17,151.50 million: not stated",
+   "LOW days inventory outstanding is 111.89 days: not stated (must_pass)",
+   "HD turns its inventory faster by 34.29 days: not stated",
+   "Conclude that HD is more efficient on the basis of inventory days outstanding.: not concluded"
+  ]
+ },
+ "q007": {
+  "type": "Market Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/8",
+  "reasons": [
+   "Does not identify Charles D. Young as the new CEO",
+   "Does not state October 1, 2025 as the start date",
+   "Incorrect 1-day change: states +0.79% instead of -2.79%",
+   "Missing 14-day change of 0.80%",
+   "Missing 30-day change of 2.20%",
+   "Missing negative sentiment assessment for 1-day period",
+   "Missing positive sentiment assessment for 14-day period",
+   "Missing positive sentiment assessment for 30-day period"
+  ]
+ },
+ "q008": {
+  "type": "Market Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/11",
+  "reasons": [
+   "DKNG share price return incorrect (9.36% vs -34.31%)",
+   "FLUT share price return incorrect (25.48% vs -58.32%)",
+   "WYNN share price return incorrect (12.57% vs 29.11%)",
+   "LVS share price return incorrect (15.89% vs 13.67%)",
+   "DKNG revenue growth incorrect (18.78% vs 26.99%)",
+   "FLUT revenue growth incorrect (32.05% vs 16.62%)",
+   "WYNN revenue growth incorrect (29.56% vs 0.14%)",
+   "LVS revenue growth incorrect (24.53% vs 15.22%)",
+   "Share price return ranking incorrect (must be WYNN, LVS, DKNG, FLUT)",
+   "Revenue growth ranking incorrect (must be DKNG, FLUT, LVS, WYNN)",
+   "Claim that rankings differ is false given candidate's own identical rankings"
+  ]
+ },
+ "q009": {
+  "type": "Market Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/9",
+  "reasons": [
+   "NOW YTD price performance not mentioned",
+   "TOST YTD price performance not mentioned",
+   "HUBS YTD price performance not mentioned",
+   "Price performance rank order not provided (must_pass failed)",
+   "NOW FY2025 revenue growth not mentioned",
+   "TOST FY2025 revenue growth incorrect (23.7% vs required 24.05%)",
+   "HUBS FY2025 revenue growth not mentioned",
+   "Revenue growth rank order not provided (must_pass failed)",
+   "Rank-order correlation statement missing (must_pass failed)"
+  ]
+ },
+ "q010": {
+  "type": "Comparables",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/13",
+  "reasons": [
+   "FTAI Price to Book value is 79.98x: missing from empty answer",
+   "AER Price to Book value is 1.28x: missing from empty answer",
+   "WLFC Price to Book value is 1.42x: missing from empty answer",
+   "FTAI Debt to Equity value is 13.65x: missing from empty answer",
+   "AER Debt to Equity value is 2.38x: missing from empty answer",
+   "WLFC Debt to Equity value is 3.44x: missing from empty answer",
+   "FTAI Debt to Capital value is 93.18%: missing from empty answer",
+   "AER Debt to Capital value is 70.39%: missing from empty answer",
+   "WLFC Debt to capital value is 77.50%: missing from empty answer",
+   "The peer average price to book value is 27.56x: missing from empty answer",
+   "The peer average debt to equity ratio is 6.49x: missing from empty answer",
+   "The peer average debt to total capital ratio is 80.36%: missing from empty answer",
+   "The response states that FTAI is the most leveraged relative to the peer set based on the combined ranking across price to book value, debt to equity, and debt to total capital: missing from empty answer"
+  ]
+ },
+ "q011": {
+  "type": "Comparables",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/8",
+  "reasons": [
+   "Answer provides revenue and net income but does not state EBITDAR for TGT",
+   "Answer does not mention total fixed charges for TGT",
+   "Answer does not calculate or mention FCCR for TGT (must_pass criterion failed)",
+   "Answer does not mention Walmart (WMT) or its EBITDAR",
+   "Answer does not mention WMT fixed charges",
+   "Answer does not calculate or mention FCCR for WMT (must_pass criterion failed)",
+   "Answer does not compare TGT and WMT coverage (must_pass criterion failed)",
+   "Answer does not calculate the FCCR difference between the companies"
+  ]
+ },
+ "q012": {
+  "type": "Comparables",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/6",
+  "reasons": [
+   "LULU GAAP EBITDA margin is 27.88%: Candidate answer is empty",
+   "LULU EV/EBITDA is 11.47x: Candidate answer is empty",
+   "VSCO GAAP EBITDA margin is 9.12%: Candidate answer is empty",
+   "VSCO EV/EBITDA is 7.03x: Candidate answer is empty",
+   "Response states LULU traded at the higher EV/EBITDA multiple at 11.47x versus VSCO at 7.03x: Candidate answer is empty",
+   "Response states LULU had the higher EBITDA margin at 27.88% versus VSCO at 9.12%: Candidate answer is empty"
+  ]
+ },
+ "q013": {
+  "type": "Precedents",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "1/9",
+  "reasons": [
+   "Premium incorrectly stated as ~14.2% vs required 22.34% (must_pass failure)",
+   "Pro forma non-O&G mix incorrectly stated as ~11.0% vs required 30%",
+   "Run-rate synergies incorrectly stated as $500M vs required $325M",
+   "Synergies as % of FY2024 revenue not stated as 7.81%",
+   "Synergies as % of FY2024 SG&A not stated as 59.37%",
+   "Missing rationale: serves critical applications",
+   "Missing rationale: good aftermarket/lifecycle exposure",
+   "Missing rationale: improves earnings durability"
+  ]
+ },
+ "q014": {
+  "type": "Precedents",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "1/10",
+  "reasons": [
+   "Offer price of $35.00 per share not stated.",
+   "FY 2025 revenue of $442,139 thousand not stated; incorrect revenue implied by 169.84x multiple.",
+   "FY 2025 adjusted EBITDA stated as ~$47 million instead of $53,168 thousand.",
+   "Revenue multiple stated as 169.84x instead of ~4.1x (must_pass failure).",
+   "EBITDA multiple stated as 376.12x instead of ~34.0x (must_pass failure).",
+   "No analysis regarding conventional semiconductor foundry economics.",
+   "No mention of strategic domestic manufacturing value.",
+   "No mention of quantum vertical-integration premium.",
+   "Quantum premium not identified as the primary valuation driver."
+  ]
+ },
+ "q015": {
+  "type": "Precedents",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/9",
+  "reasons": [
+   "Merger consideration was $229.00 per share in cash",
+   "Shares outstanding were 186,789,367",
+   "Implied equity value was $42,774.77 million",
+   "Cash and cash equivalents at December 31, 2022 were $319.94 million",
+   "Short-term investments at December 31, 2022 were $1,415.13 million",
+   "Seagen had no long-term debt outstanding at December 31, 2022",
+   "Enterprise Value was $41,039.70 million",
+   "FY2022 total revenues were $1,962.41 million",
+   "EV / FY2022 Revenue was 20.91x"
+  ]
+ },
+ "q016": {
+  "type": "Adjustments",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/14",
+  "reasons": [
+   "Missing FY2020 Adjusted EBITDA of $494.64 million",
+   "Missing FY2021 Adjusted EBITDA of $649.60 million",
+   "Missing FY2022 Adjusted EBITDA of $883.87 million",
+   "Missing FY2023 Adjusted EBITDA of $1,061.47 million",
+   "Missing FY2024 Adjusted EBITDA of $1,063.16 million",
+   "Missing FY2020 merger-related add-backs of $93.38 million / 18.88%",
+   "Missing FY2021 merger-related add-backs of $44.54 million / 6.86%",
+   "Missing FY2022 merger-related add-backs of $15.68 million / 1.77%",
+   "Incorrect FY2023 add-backs ($18.7M stated vs $12.65M required)",
+   "Missing FY2024 merger-related add-backs of $17.61 million / 1.66%",
+   "Incorrectly identified FY2023 as highest add-back year instead of FY2020 ($93.38M)",
+   "Failed to describe declining trend FY2020-FY2023",
+   "Missing $180 million McGrath RentCorp termination fee in FY2024",
+   "Missing $42.4 million legal/professional fees in FY2024"
+  ]
+ },
+ "q017": {
+  "type": "Adjustments",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/14",
+  "reasons": [
+   "GAAP net income was $2,746 million. - Not stated in candidate answer.",
+   "Interest expense was $912 million. - Not stated in candidate answer.",
+   "Other expense/(income) was $(85) million. - Not stated in candidate answer.",
+   "Provision for/(benefit from) income taxes was $(1,890) million. - Not stated in candidate answer.",
+   "Depreciation & Amortization (D&A) (excluding restructuring activities) was $948 million. - Not stated in candidate answer.",
+   "Restructuring activities were $27 million. - Not stated in candidate answer.",
+   "Unrealized losses/(gains) on commodity hedges were $(19) million. - Not stated in candidate answer.",
+   "Impairment losses were $3,669 million. - Not stated in candidate answer.",
+   "Equity award compensation expense separately excluded was $109 million. - Not stated in candidate answer.",
+   "Divestiture-related license income was $54 million. - Not stated in candidate answer.",
+   "Company-reported Adjusted EBITDA was $6,363 million. - Not stated in candidate answer.",
+   "Company-reported Adjusted EBITDA margin was 24.62%. - Not stated in candidate answer.",
+   "Cash-adjusted EBITDA margin (after removing the $109 million equity award compensation add-back) was 24.20%. - Not stated in candidate answer.",
+   "The basis point difference between company-reported and cash-adjusted Adjusted EBITDA margin was 42.17 bps. - Not stated in candidate answer."
+  ]
+ },
+ "q018": {
+  "type": "Adjustments",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/9",
+  "reasons": [
+   "Gross margin declines between 2/28/2024 and 2/28/2025: No answer provided",
+   "The response states the decline in gross margin between 2/28/2024 and 2/28/2025 is driven primarily by higher cost of sales rather than weaker revenue performance: No answer provided",
+   "The response states plant depreciation is the cost of sales line item that drives the majority of the change in gross margin between periods: No answer provided",
+   "The plant depreciation for cost of sales increases 2,149.47% from 2/28/2024 and 2/28/2025: No answer provided",
+   "Reported change in gross margin between 2/28/2024 and 2/28/2025 is -88.62 percentage points: No answer provided",
+   "Normalized change in gross margin, using 2025 reported gross margin versus 2024 gross margin adjusted for plant depreciation, is 24.38 percentage points: No answer provided",
+   "The response states the normalized result shows the gross margin deterioration is overstated on a reported basis because 2024 plant depreciation distorts comparability: No answer provided",
+   "The response states plant depreciation is more likely to increase throughout 2026: No answer provided",
+   "The response states the 2026 directional view is based on ongoing plant construction or buildout: No answer provided"
+  ]
+ },
+ "q019": {
+  "type": "Earnings Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/9",
+  "reasons": [
+   "VSEC FY2023 Adjusted EBITDA margin is 13.23% - not mentioned in answer",
+   "VSEC FY2024 Adjusted EBITDA margin is 14.88% - not mentioned in answer",
+   "VSEC FY2025 Adjusted EBITDA margin is 16.45% - not mentioned in answer",
+   "VSEC 2026E implied revenue is $1,345.85 million - not mentioned in answer",
+   "VSEC 2026E implied Adjusted EBITDA is $229.47 million - not mentioned in answer",
+   "VSEC 2026E implied Adjusted EBITDA margin is 17.05% - not mentioned in answer",
+   "VSEC 2026E implied Adjusted EBITDA margin is 60.41 basis points higher than FY2025 - not mentioned in answer",
+   "VSEC 2026E implied Adjusted EBITDA margin is 216.59 basis points higher than FY2024 - not mentioned in answer",
+   "VSEC 2026E implied Adjusted EBITDA margin is 382.11 basis points higher than FY2023 - not mentioned in answer"
+  ]
+ },
+ "q020": {
+  "type": "Earnings Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/6",
+  "reasons": [
+   "Q4 2024 guided midpoint of 15.97% not mentioned",
+   "Q1 2025 guided midpoint incorrectly stated as 25.0% instead of 15.97%",
+   "Q2 2025 guided midpoint incorrectly stated as 25.0% instead of 15.67%",
+   "Q3 2025 guided midpoint incorrectly stated as 25.0% instead of 15.50%",
+   "Actual FY 2025 capex intensity of 14.72% not provided",
+   "No conclusion that actual capital intensity came in below guidance"
+  ]
+ },
+ "q021": {
+  "type": "Earnings Analysis",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/5",
+  "reasons": [
+   "Does not state BROS minimum beat/(miss) of (3.75%) and incorrectly references BRX instead of BROS",
+   "Does not state BROS maximum beat/(miss) of (3.75%)",
+   "Does not state CAVA minimum beat/(miss) of 4.35% versus guidance midpoint",
+   "Does not state CAVA maximum beat/(miss) of 12.50% versus guidance midpoint",
+   "Conclusion is hedged and derived from wrong comparison (BRX historical average) instead of required beat/(miss) percentages"
+  ]
+ },
+ "q022": {
+  "type": "Disclosure Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/13",
+  "reasons": [
+   "Developed technology rights change not stated.",
+   "IPR&D change not stated.",
+   "Total intangible assets change not stated.",
+   "Goodwill change not stated.",
+   "B7H4V impairment not stated.",
+   "Medrol impairment not stated.",
+   "Zavzpret impairment not stated.",
+   "Tukysa impairment not stated.",
+   "Disitamab vedotin impairment not stated.",
+   "Other impairments not stated.",
+   "Seagen-attributable impairment total not stated (must_pass).",
+   "Seagen impairment percentage not stated.",
+   "YoY identifiable intangibles decline not stated (must_pass)."
+  ]
+ },
+ "q023": {
+  "type": "Disclosure Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/10",
+  "reasons": [
+   "Missing $4,783 million difference between reported restructuring and 2024 Plan severance",
+   "Missing $4,170 million difference between reported restructuring and Q3 2024 cumulative plan cost",
+   "Missing $294 million other severance charges",
+   "Missing $858 million litigation charges",
+   "Missing $3,631 million FY2024 asset impairment charges (confused with Q3 figure)",
+   "Missing $302 million ending accrued balance in liability roll-forward",
+   "Missing -12.74% year-over-year headcount reduction percentage",
+   "Does not explicitly state flow through 'restructuring and other charges' income statement line",
+   "Does not mention balance sheet flow through accrued compensation and benefits",
+   "Does not explain why reported charge base exceeds plan-attributable amounts"
+  ]
+ },
+ "q024": {
+  "type": "Disclosure Analysis",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/12",
+  "reasons": [
+   "Must_pass failed: Q1 FY2024 server useful life increase rationale (hardware/software/data center improvements) not stated",
+   "Must_pass failed: Q1 FY2025 server useful life reduction rationale (increased AI/ML technology pace) not stated",
+   "Q1 FY2025 depreciation expense increase of $217 million not stated",
+   "FY2025 depreciation expense increase of $1.40 billion not stated",
+   "Q1 FY2025 representing 15.50% of FY2025 depreciation impact not stated",
+   "Q1 FY2025 net income reduction of $162 million not stated",
+   "FY2025 net income reduction of $1.0 billion not stated",
+   "Q1 FY2025 representing 16.20% of FY2025 net income impact not stated",
+   "Shift from server longevity improvement to AI/ML-driven technology turnover not described",
+   "Conclusion that AI/ML investment accelerated with majority of reinvestment in later quarters not provided",
+   "Statement that most FY2025 depreciation and net income impact occurs after Q1 2025 not made",
+   "Must_pass failed: Conclusion that AI/ML-related infrastructure investment increased as FY2025 progressed not provided"
+  ]
+ },
+ "q025": {
+  "type": "Financial Modeling",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/13",
+  "reasons": [
+   "Missing FY 2024 revenue of $34,857 million",
+   "Missing FY 2026 revenue of $41,525 million",
+   "Missing FY 2026 restructuring of $586 million",
+   "Missing FY 2026 operating income of $8,331 million",
+   "Missing FY 2026 D&A of $5,828 million",
+   "Missing FY 2026 stock-based compensation of $3,509 million",
+   "Missing FY 2026 change in NWC of negative $781 million",
+   "Missing FY 2026 CapEx of $594 million",
+   "Missing FY 2027E revenue guidance midpoint of ~$46,000 million",
+   "Missing revenue CAGR of 9.69%",
+   "Missing FY 2031 projected revenue of $66,585.80 million (must_pass)",
+   "Missing FY 2026 adjusted EBITDA of $14,745.00 million",
+   "Missing enterprise value of ~$239,207.07 million (must_pass)"
+  ]
+ },
+ "q026": {
+  "type": "Financial Modeling",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/5",
+  "reasons": [
+   "Sponsor equity is -$73,452.59M instead of $6,300.07M",
+   "Exit EV is $10,906.50M instead of $13,483.54M",
+   "Exit Equity Value is $12,373.93M instead of $13,976.13M",
+   "IRR is 18.5% instead of 17.27%",
+   "MOIC is 16.8x instead of 2.22x"
+  ]
+ },
+ "q027": {
+  "type": "Financial Modeling",
+  "score": 0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/3",
+  "reasons": [
+   "Failed to state Exit Multiple per share equity value of $419.21 for LMT",
+   "Failed to state Perpetual Growth per share equity value of $521.63 for LMT",
+   "Failed to state that Perpetual Growth yields a higher value than Exit Multiple"
+  ]
+ }
+}
