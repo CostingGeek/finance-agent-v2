@@ -10,8 +10,54 @@ import pathlib
 import sys
 
 import torch
+
+# Force SDPA off the materializing math backend (win-arm64 has no triton for
+# flex; math OOMs on long seqs). Flash/mem-efficient (cutlass) handle masks
+# in O(seq) memory.
+torch.backends.cuda.enable_flash_sdp(True)
+torch.backends.cuda.enable_mem_efficient_sdp(True)
+torch.backends.cuda.enable_math_sdp(False)
+
+# transformers' sdpa path only uses flash when attention_mask is None; an
+# all-ones padding mask forces the materializing math/cudnn path (OOM on
+# 16k seqs, and cudnn has no plan on Blackwell). Drop all-ones masks so flash
+# is used. win-arm64 has no triton, so flex is unavailable.
+from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+
+def _sdpa_flash(module, query, key, value, attention_mask=None, dropout_p=0.0, is_causal=None, scale=None, **kwargs):
+    import torch.nn.functional as F
+    # drop all-ones padding masks; without a mask SDPA can use flash
+    if attention_mask is not None and attention_mask.numel() > 0:
+        try:
+            flat = attention_mask.reshape(-1)
+            if attention_mask.dtype == torch.bool:
+                if bool(flat.all()):
+                    attention_mask = None
+            elif float(flat.min()) == 1.0:
+                attention_mask = None
+        except Exception:
+            pass
+    if attention_mask is not None:
+        raise RuntimeError("non-trivial attention mask: flash path only supports unmasked")
+    # expand GQA kv heads to q heads so the flash kernel engages (enable_gqa
+    # path materializes on win-arm64 cu128)
+    if key.shape[1] != query.shape[1]:
+        n = query.shape[1] // key.shape[1]
+        key = key.repeat_interleave(n, dim=1)
+        value = value.repeat_interleave(n, dim=1)
+    q_len = query.shape[2]
+    causal = (is_causal if is_causal is not None else True) and q_len > 1
+    out = F.scaled_dot_product_attention(
+        query, key, value, attn_mask=None,
+        dropout_p=dropout_p if getattr(module, "training", False) else 0.0,
+        is_causal=bool(causal), scale=scale,
+    )
+    return out, None
+
+ALL_ATTENTION_FUNCTIONS.register("sdpa", _sdpa_flash)
+
 from datasets import Dataset
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+from peft import LoraConfig, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from trl import SFTConfig, SFTTrainer
 
@@ -23,16 +69,20 @@ MERGED_OUT = HERE / "merged-bf16"
 
 
 def load_base():
-    from torchao.quantization import Int8WeightOnlyConfig, quantize_
-    from torchao.quantization.granularity import PerGroup
+    # bf16 base (24 GB): int8 torchao dequant matmuls are ~50 tok/s fwd+bwd on
+    # this box; native bf16 matmuls are much faster and still fit in the 45.9 GB
+    # visible CUDA window with flash attention + checkpointing.
     tok = AutoTokenizer.from_pretrained(MODEL, fix_mistral_regex=True)
     model = AutoModelForCausalLM.from_pretrained(
         MODEL,
         dtype=torch.bfloat16,
-        low_cpu_mem_usage=True,
+        device_map="cuda",
+        attn_implementation="sdpa",
     )
-    quantize_(model, Int8WeightOnlyConfig(granularity=PerGroup(128)))
-    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    model.config.use_cache = False
+    # not a kbit-quantized base: just enable checkpointing (prepare_model_for_kbit_training
+    # upcasts norms to fp32 and OOMs the 45.9 GB window)
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     return tok, model
 
 
@@ -60,21 +110,22 @@ def main():
 
     cfg = SFTConfig(
         output_dir=str(HERE / "sft-trainer-out"),
-        num_train_epochs=2,
+        num_train_epochs=1,
         per_device_train_batch_size=1,
         gradient_accumulation_steps=8,
         learning_rate=1e-4,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.03,
-        logging_steps=5,
-        save_steps=200,
+        warmup_steps=3,
+        logging_steps=2,
+        save_steps=500,
         bf16=True,
-        max_length=8192,
+        max_length=4096,
         packing=False,
         dataset_num_proc=4,
         seed=17,
         report_to=[],
         gradient_checkpointing=True,
+        gradient_checkpointing_kwargs={"use_reentrant": False},
     )
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds, processing_class=tok)
     trainer.train()
