@@ -8,7 +8,7 @@ FAB v2.1 rule (per docs/LLM_Research.md):
   - accuracy = 1 iff every criterion passes and not hedged
 
 Usage: judge_frontier.py <answers.json> <out.json>
-  answers.json: {"q001": {"answer": ...}, ...} (see results/g1w-answers.json)
+  answers.json: {"q001": "<answer text>", ...}
 """
 import csv
 import json
@@ -16,8 +16,8 @@ import os
 import pathlib
 import sys
 
+import requests
 from dotenv import load_dotenv
-from mistralai import Mistral
 
 HERE = pathlib.Path(__file__).parent
 ROOT = HERE.parent
@@ -57,33 +57,44 @@ Return JSON:
 def main(answers_path, out_path):
     load_dotenv(ROOT / ".env", override=True)
     key = os.environ["MISTRAL_API_KEY"]
-    client = Mistral(api_key=key)
+    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
     answers = json.load(open(answers_path, encoding="utf-8"))
     rows = list(csv.DictReader(open(ROOT / "data" / "public.csv", encoding="utf-8")))
     questions = {}
     for i, row in enumerate(rows, 1):
-        questions[f"q{i:03d}"] = row
+        questions["q%03d" % i] = row
 
     out = {}
     for qid in sorted(answers):
         if qid not in questions:
             continue
         ans = answers[qid]
-        answer_text = ans.get("answer") or ans.get("final_result") or str(ans)
+        answer_text = ans.get("answer") or ans.get("final_result") if isinstance(ans, dict) else str(ans)
         row = questions[qid]
         prompt = USER_TMPL.format(question=row["Question"], rubric=row["Rubric"], answer=answer_text)
-        resp = client.chat.complete(
-            model="mistral-large-latest",
-            messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
-            temperature=0,
-            response_format={"type": "json_object"},
+        resp = requests.post(
+            "https://api.mistral.ai/v1/chat/completions",
+            headers=headers,
+            json={
+                "model": "mistral-large-latest",
+                "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
+                "temperature": 0,
+                "response_format": {"type": "json_object"},
+            },
+            timeout=180,
         )
         try:
-            j = json.loads(resp.choices[0].message.content)
+            content = resp.json()["choices"][0]["message"]["content"]
+            if isinstance(content, list):
+                content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
+            content = content[content.find("{"): content.rfind("}") + 1]
+            j = json.loads(content)
         except Exception:
+            with open("g3/judge_debug.txt", "w", encoding="utf-8") as f:
+                f.write(resp.text[:3000])
             j = {"per_criterion": [], "hedged": False, "db_fail": False,
                  "passed": "0/0", "score": 0.0, "accuracy": 0.0,
-                 "reasons": ["judge parse error: " + resp.choices[0].message.content[:200]]}
+                 "reasons": ["judge parse error: " + resp.text[:200]]}
         out[qid] = {
             "type": row["Question Type"],
             "score": j.get("score", 0.0),
@@ -99,7 +110,7 @@ def main(answers_path, out_path):
     n = len(out)
     mean = sum(v["score"] for v in out.values()) / n
     acc = sum(1 for v in out.values() if v["accuracy"] >= 1.0)
-    print(f"wrote {out_path}: mean score {mean:.4f}, accuracy {acc}/{n}")
+    print("wrote %s: mean score %.4f, accuracy %d/%d" % (out_path, mean, acc, n))
 
 
 if __name__ == "__main__":
