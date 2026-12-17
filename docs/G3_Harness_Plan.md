@@ -64,11 +64,35 @@ Code map: `finance_agent/tools.py` (tool impls + `_tool_disk_cache`), `finance_a
   (median 25.4 now) and prompt-eval on the 27-question rerun.
 - **Test:** benchmark 3 questions before/after; expect 20-50% tg gain and fewer KV evictions.
 
-## Validation protocol
-1. `pytest tests/` must stay green (there are existing tests for get_agent/tools).
-2. Smoke run: 3 public questions (q001, q004, q020) on the G3 model in LM Studio.
-3. Full rerun: 27 public questions → logs/g3-eval2 → frontier judge → compare vs
-   G3 (0.000) and G1-W (0.009).
+## Validation
+
+Three-stage protocol; run in order after any harness or serving change.
+
+1. **Static checks** — tests must stay green:
+   ```
+   .venv/Scripts/python.exe -m pytest tests/ -x -q
+   .venv/Scripts/python.exe -m py_compile g3/bench_serve.py
+   ```
+2. **Smoke (3 questions, serving-config A/B)** — with the G3 model loaded in LM Studio:
+   ```
+   PYTHONIOENCODING=utf-8 CUSTOM_ENDPOINT=http://127.0.0.1:1234/v1 CUSTOM_API_KEY=lm-studio \
+     .venv/Scripts/python.exe g3/bench_serve.py --tag before
+   # apply/revert the serving config from g3/serve_config.md, then:
+   PYTHONIOENCODING=utf-8 CUSTOM_ENDPOINT=http://127.0.0.1:1234/v1 CUSTOM_API_KEY=lm-studio \
+     .venv/Scripts/python.exe g3/bench_serve.py --tag after
+   ```
+   Compare `g3/bench_serve_before.json` vs `g3/bench_serve_after.json` (wall time,
+   tg t/s median, prompt-eval tok/s, KV evictions). H7 target: 20–50% tg gain, fewer
+   evictions.
+3. **Full 27-question rerun + frontier judge**:
+   ```
+   PYTHONIOENCODING=utf-8 CUSTOM_ENDPOINT=http://127.0.0.1:1234/v1 CUSTOM_API_KEY=lm-studio CUSTOM_CONTEXT_WINDOW=65536 \
+     .venv/Scripts/finance-agent.exe --question-file data/public.txt --model openai/mistralai/nemo-g3-q4km --max-turns 15 --parallelism 1 --log-dir logs/g3-eval2
+   .venv/Scripts/python.exe g3/judge_frontier.py results/g3-answers-flat.json results/g3-frontier-judged.json
+   ```
+   Compare judged scores vs G3 (0.000) and G1-W (0.009); check the new
+   `C:/Users/jdelv/.lmstudio/server-logs/` log for zero "exceeds the available
+   context size" 400s (H3) and reduced 404/rate-limit counts (H1/H4).
 
 ## Out of scope here
 LoRA data scale/length, rank/alpha, constrained decoding, DPO (§6g items 9–12).

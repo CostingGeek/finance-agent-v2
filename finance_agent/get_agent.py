@@ -44,6 +44,81 @@ CONTEXT_OVERFLOW_MARKERS = (
 # docs section 6.)
 MAX_TOOL_RESULT_CHARS = 40_000
 
+# H3 (docs/G3_Harness_Plan.md): proactive context trimming. When the estimated
+# history size crosses CONTEXT_TRIM_RATIO of the context window, shrink old tool
+# results before the server rejects the prompt with a 400, instead of waiting for
+# the error and dropping whole exchanges via truncate_oldest.
+CONTEXT_TRIM_RATIO = 0.9
+TRIMMED_TOOL_RESULT_CHARS = 4_000
+TRIM_KEEP_FULL_RESULTS = 2
+TRUNCATED_MARKER = "[...truncated...]"
+
+# H6: one-line recovery hints for failed tool calls of these tools. Recorded in
+# _on_tool_result and appended to the matching history ToolResult by _before_query.
+TOOL_ERROR_HINTS = {
+    "parse_html_page": "Use only URLs returned by edgar_search/web_search.",
+    "retrieve_information": "Use a {{key}} from the data storage keys listed above.",
+}
+
+
+def _context_window() -> int:
+    """Context window for the custom endpoint (same env var as create_llm)."""
+    return int(os.environ.get("CUSTOM_CONTEXT_WINDOW", "40960"))
+
+
+def _history_item_text(item: InputItem) -> str:
+    """Best-effort text content of one history item, for token estimation."""
+    if isinstance(item, (SystemInput, TextInput)):
+        return item.text
+    if isinstance(item, ToolResult):
+        return item.result if isinstance(item.result, str) else str(item.result)
+    if isinstance(item, RawResponse):
+        parts = item.response if isinstance(item.response, list) else [item.response]
+        chunks: list[str] = []
+        for part in parts:
+            if isinstance(part, str):
+                chunks.append(part)
+                continue
+            for attr in ("output_text", "reasoning"):
+                value = getattr(part, attr, None)
+                if isinstance(value, str):
+                    chunks.append(value)
+            tool_calls = getattr(part, "tool_calls", None)
+            if tool_calls:
+                chunks.append(str(tool_calls))
+        return "\n".join(chunks)
+    return ""
+
+
+def _estimate_history_tokens(history: list[InputItem]) -> float:
+    """Rough token estimate: chars/4 summed over text-ish history items."""
+    return sum(len(_history_item_text(item)) / 4 for item in history)
+
+
+def _trim_oversized_history(history: list[InputItem]) -> list[InputItem]:
+    """H3: truncate oldest ToolResult strings when history nears the context window.
+
+    Keeps the most recent TRIM_KEEP_FULL_RESULTS tool results full and shrinks
+    older ones to TRIMMED_TOOL_RESULT_CHARS chars with a marker. No-op when the
+    estimated size is at or below CONTEXT_TRIM_RATIO * CUSTOM_CONTEXT_WINDOW.
+    """
+    if _estimate_history_tokens(history) <= CONTEXT_TRIM_RATIO * _context_window():
+        return history
+    result_indices = [
+        i
+        for i, item in enumerate(history)
+        if isinstance(item, ToolResult) and isinstance(item.result, str)
+    ]
+    for i in result_indices[:-TRIM_KEEP_FULL_RESULTS]:
+        item = history[i]
+        if (
+            isinstance(item, ToolResult)
+            and isinstance(item.result, str)
+            and len(item.result) > TRIMMED_TOOL_RESULT_CHARS
+        ):
+            item.result = item.result[:TRIMMED_TOOL_RESULT_CHARS] + f"\n\n{TRUNCATED_MARKER}"
+    return history
+
 
 class Parameters(BaseModel):
     model_name: str
@@ -189,6 +264,10 @@ def get_agent(
     #   and default_determine_answer finds the done record before reaching the text fallback.
 
     turn_counter = {"n": 0}
+    # H6: tool_call.id -> recovery hint, recorded by _on_tool_result when a
+    # parse_html_page / retrieve_information call fails; _before_query appends the
+    # hint to the matching history ToolResult so the model sees it next turn.
+    tool_error_hints: dict[str, str] = {}
 
     def _sanitize_local_tool_call_ids(history: list[InputItem]) -> None:
         """Remap tool call IDs to 9-char alphanumeric for local servers.
@@ -287,6 +366,14 @@ def get_agent(
         max_turns, instruct the model to submit its best current answer now, so a
         looping model still produces a submittable answer instead of MaxTurnsExceeded.
         """
+        # H6: surface recovery hints for failed parse_html_page / retrieve_information
+        # calls into the history the model sees. Applied before _sanitize_local_tool_call_ids
+        # so the hint lookup still uses the original tool call IDs.
+        for item in history:
+            if isinstance(item, ToolResult) and isinstance(item.result, str):
+                hint = tool_error_hints.get(item.tool_call.id)
+                if hint and hint not in item.result:
+                    item.result += "\n\n" + hint
         _sanitize_local_tool_call_ids(history)
         history = _enforce_alternation(history)
         for item in history:
@@ -307,8 +394,8 @@ def get_agent(
             if 0 <= remaining <= 2:
                 nudges.append(
                     f"Only {remaining} turn(s) left before the run ends. "
-                    "You MUST call `submit_final_result` now with your best current answer; "
-                    "do not start new tool calls."
+                    "You MUST call submit_final_result now with your best current answer; "
+                    "do not call any other tool."
                 )
         if isinstance(last_error, MaxContextWindowExceededError):
             return truncate_oldest(history)
@@ -335,6 +422,9 @@ def get_agent(
                 history[-1].result += "\n\n" + nudge
             else:
                 history.append(TextInput(text=nudge))
+        # H3: proactively trim oversized history before the query, so the server
+        # does not reject the prompt with a context-overflow 400.
+        history = _trim_oversized_history(history)
         return default_before_query(history, last_error)
 
     def _determine_answer(state: dict, turns: list, final_error) -> str:
@@ -363,6 +453,11 @@ def get_agent(
     def _on_tool_result(record: ToolCallRecord, state: dict) -> None:
         if record.error and record.error.type == "RetryExhaustedError":
             raise RetryExhaustedError(record.error.message)
+        # H6: remember a recovery hint for failed calls of tools with guidance;
+        # _before_query appends it to the matching history ToolResult next turn.
+        hint = TOOL_ERROR_HINTS.get(record.tool_call.name)
+        if hint and (record.error is not None or record.tool_output.error):
+            tool_error_hints[record.tool_call.id] = hint
 
     def _should_stop(turn_result: TurnResult) -> bool:
         """Never stop on text-only responses.

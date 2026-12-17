@@ -6,10 +6,12 @@ import logging
 import math
 import os
 import re
-from collections.abc import Awaitable, Callable
+import time
+from collections.abc import Awaitable, Callable, Iterable
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import aiohttp
 from bs4 import BeautifulSoup
@@ -30,6 +32,11 @@ from .key_rotator import KeyRotator, get_rotator
 
 
 MAX_END_DATE = "2026-03-01"
+
+# Single shared User-Agent for every outbound HTTP call. SEC EDGAR requires a
+# descriptive UA with a contact address; keep one constant so all tools send
+# the same identity. (G3 harness plan H4.)
+USER_AGENT = "ValsAI finance-agent (research; contact: antoine@vals.ai)"
 
 # Disk cache for read-only tools (web_search, edgar_search, price_history, parse_html_page).
 # Repeated identical calls — common when the agent retries or re-asks across questions — are
@@ -56,7 +63,16 @@ def _tool_disk_cache(tool_name: str) -> Callable:
             if cache_file.exists():
                 try:
                     payload = json.loads(cache_file.read_text(encoding="utf-8"))
-                    state.update(payload.get("state") or {})
+                    cached_state = dict(payload.get("state") or {})
+                    # _seen_urls is a set; it is snapshotted as a sorted list. Merge (union)
+                    # on restore so a cache hit never drops URLs already known to this state.
+                    cached_seen = cached_state.pop(_SEEN_URLS_KEY, None)
+                    if isinstance(cached_seen, list):
+                        cached_seen = set(cached_seen)
+                    state.update(cached_state)
+                    if cached_seen:
+                        existing = state.get(_SEEN_URLS_KEY) or set()
+                        state[_SEEN_URLS_KEY] = set(existing) | set(cached_seen)
                     logger.info(f"{tool_name} cache hit ({key[:12]})")
                     return ToolOutput(**payload["output"])
                 except Exception as e:
@@ -65,12 +81,17 @@ def _tool_disk_cache(tool_name: str) -> Callable:
             result = await fn(self, args, state, logger)
             if not result.error:  # only cache successful outputs
                 try:
+                    snapshot = {k: state[k] for k in set(state) - before}
+                    if _SEEN_URLS_KEY in state:
+                        # Snapshot even when the key pre-existed the call (a set is not
+                        # JSON-serializable, so store it as a sorted list).
+                        snapshot[_SEEN_URLS_KEY] = sorted(str(u) for u in state[_SEEN_URLS_KEY])
                     cache_file.parent.mkdir(parents=True, exist_ok=True)
                     cache_file.write_text(
                         json.dumps(
                             {
                                 "output": result.model_dump(mode="json"),
-                                "state": {k: state[k] for k in set(state) - before},
+                                "state": snapshot,
                             }
                         ),
                         encoding="utf-8",
@@ -82,6 +103,132 @@ def _tool_disk_cache(tool_name: str) -> Callable:
         return wrapper
 
     return decorator
+
+
+# ---------------------------------------------------------------------------
+# H1: URL allowlist. URLs surfaced by edgar_search/web_search outputs are
+# recorded in state["_seen_urls"]; parse_html_page only fetches sec.gov URLs
+# that appeared in those outputs (exact match, or inside a seen filing
+# directory). (G3 harness plan H1.)
+# ---------------------------------------------------------------------------
+
+_SEEN_URLS_KEY = "_seen_urls"
+_SEC_ARCHIVES_BASE = "https://www.sec.gov/Archives/edgar/data"
+_MAX_SEEN_URLS_LISTED = 10
+
+
+def _url_host(url: str) -> str:
+    return (urlparse(url).hostname or "").lower()
+
+
+def _is_sec_host(host: str) -> bool:
+    return "sec.gov" in host
+
+
+def _record_seen_urls(state: dict[str, Any], urls: Iterable[str]) -> None:
+    """Merge URLs surfaced by a search tool into state["_seen_urls"].
+
+    A fresh set is assigned (not mutated in place) so the _tool_disk_cache
+    wrapper snapshots the entry like any other state write.
+    """
+    new = {u for u in urls if isinstance(u, str) and u}
+    if not new:
+        return
+    seen = state.get(_SEEN_URLS_KEY) or set()
+    state[_SEEN_URLS_KEY] = set(seen) | new
+
+
+def _urls_from_web_results(results: Any) -> list[str]:
+    urls = []
+    for item in results or []:
+        if isinstance(item, dict) and isinstance(item.get("url"), str) and item["url"]:
+            urls.append(item["url"])
+    return urls
+
+
+def _urls_from_edgar_results(results: Any) -> list[str]:
+    """Build the sec.gov/Archives URLs for each EDGAR filing hit (directory + index page)."""
+    urls = []
+    for filing in results or []:
+        if not isinstance(filing, dict):
+            continue
+        cik = str(filing.get("cik", "")).strip()
+        accession = str(filing.get("accessionNo", "")).strip()
+        if not cik or not accession:
+            continue
+        base = f"{_SEC_ARCHIVES_BASE}/{cik}/{accession.replace('-', '')}"
+        urls.append(f"{base}/")
+        urls.append(f"{base}/{accession}-index.htm")
+    return urls
+
+
+def _sec_url_block_message(url: str, state: dict[str, Any]) -> str | None:
+    """Return an error message if `url` is a sec.gov URL not seen in prior tool outputs, else None."""
+    host = _url_host(url)
+    if not _is_sec_host(host):
+        return None
+    seen = state.get(_SEEN_URLS_KEY) or set()
+    if url in seen:
+        return None
+    if any(isinstance(p, str) and p.endswith("/") and url.startswith(p) for p in seen):
+        return None
+    listed = sorted(str(u) for u in seen)[:_MAX_SEEN_URLS_LISTED]
+    listing = "\n".join(f"  - {u}" for u in listed) if listed else "  (none yet)"
+    return (
+        f"ERROR: URL '{url}' was not found in prior tool outputs. "
+        "Call edgar_search or web_search first and use a URL from its results — "
+        "do not guess or construct SEC URLs yourself. "
+        f"Seen URLs (up to {_MAX_SEEN_URLS_LISTED}):\n{listing}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# H4: rate-limit hygiene. Process-wide async rate limiters: <=8 req/s to
+# *.sec.gov, <=2 req/s to the pricing API host. On HTTP 403/429 the tools
+# return a rate-limited error telling the model to wait and retry with a
+# different query, instead of tight-looping retries. (G3 harness plan H4.)
+# ---------------------------------------------------------------------------
+
+PRICING_API_HOST = "api.tiingo.com"
+
+
+class _AsyncRateLimiter:
+    """Async min-interval limiter: at most `rate_per_second` acquisitions per second, process-wide."""
+
+    def __init__(self, rate_per_second: float) -> None:
+        self._min_interval = 1.0 / rate_per_second
+        self._lock = asyncio.Lock()
+        self._next_slot = 0.0
+
+    async def acquire(self) -> None:
+        async with self._lock:
+            now = time.monotonic()
+            wait = self._next_slot - now
+            if wait > 0:
+                await asyncio.sleep(wait)
+                now = time.monotonic()
+            self._next_slot = max(now, self._next_slot) + self._min_interval
+
+
+_SEC_RATE_LIMITER = _AsyncRateLimiter(8)  # <= 8 req/s to *.sec.gov
+_PRICING_RATE_LIMITER = _AsyncRateLimiter(2)  # <= 2 req/s to the pricing API
+
+
+def _rate_limiter_for_url(url: str) -> _AsyncRateLimiter | None:
+    host = _url_host(url)
+    if _is_sec_host(host):
+        return _SEC_RATE_LIMITER
+    if host == PRICING_API_HOST:
+        return _PRICING_RATE_LIMITER
+    return None
+
+
+def _rate_limited_message(url: str, status: int) -> str:
+    host = _url_host(url) or url
+    return (
+        f"Rate limited (HTTP {status}) by {host}: too many requests in a short window. "
+        "Wait a while, then retry with a different query — do not repeat the same request in a tight loop."
+    )
 
 
 VALID_TOOLS = [
@@ -307,6 +454,7 @@ class TavilyWebSearch(Tool):
         try:
             kwargs = {k: v for k, v in args.items() if k in self.parameters}
             results = await self._execute_search(**kwargs)
+            _record_seen_urls(state, _urls_from_web_results(results))  # H1: allowlist source
             return ToolOutput(output=json.dumps(results, default=str))
         except Exception as e:
             error_msg = str(e)
@@ -437,11 +585,14 @@ class EDGARSearch(Tool):
         if ciks:
             params["ciks"] = ",".join(str(c).lstrip("0") or "0" for c in ciks)
 
+        limiter = _rate_limiter_for_url(self.sec_api_url)  # H4: <=8 req/s to *.sec.gov
         async with aiohttp.ClientSession() as session:
+            if limiter is not None:
+                await limiter.acquire()
             async with session.get(
                 self.sec_api_url,
                 params=params,
-                headers={"User-Agent": "Julien D <your-real-email>"},
+                headers={"User-Agent": USER_AGENT},
             ) as response:
                 response.raise_for_status()
                 raw = await response.json()
@@ -473,9 +624,15 @@ class EDGARSearch(Tool):
         try:
             kwargs = {k: v for k, v in args.items() if k in self.parameters}
             results = await self._execute_search(**kwargs)
+            _record_seen_urls(state, _urls_from_edgar_results(results))  # H1: allowlist source
             return ToolOutput(output=json.dumps(results, default=str))
         except aiohttp.ClientResponseError as e:
-            if e.status in (429, 503):
+            if e.status in (403, 429):
+                # H4: recoverable tool error — the model should wait and retry with a different query.
+                error_msg = _rate_limited_message(self.sec_api_url, e.status)
+                logger.warning(f"EDGAR search rate-limited: {error_msg}")
+                return ToolOutput(output=error_msg, error=error_msg)
+            if e.status == 503:
                 raise RetryExhaustedError(
                     f"SEC API retry attempts exhausted for HTTP {e.status}"
                 ) from e
@@ -508,12 +665,15 @@ class ParseHtmlPage(Tool):
     async def _parse_html_page(self, url: str) -> str:
         @retry_with_policy(get_retry_policy(url))
         async def _fetch(fetch_url: str) -> str:
+            limiter = _rate_limiter_for_url(fetch_url)  # H4: <=8 req/s to *.sec.gov
             async with aiohttp.ClientSession() as session:
+                if limiter is not None:
+                    await limiter.acquire()
                 try:
                     async with session.get(
                         fetch_url,
                         timeout=aiohttp.ClientTimeout(total=60),
-                        headers={"User-Agent": "ValsAI/antoine@vals.ai"},
+                        headers={"User-Agent": USER_AGENT},
                     ) as response:
                         response.raise_for_status()
                         return await response.text()
@@ -527,11 +687,11 @@ class ParseHtmlPage(Tool):
         try:
             html_content = await _fetch(url)
         except aiohttp.ClientResponseError as e:
-            if e.status in (429, 503) and "sec.gov" in url:
+            if e.status == 503 and "sec.gov" in url:
                 raise RetryExhaustedError(
                     f"sec.gov retry attempts exhausted for HTTP {e.status}"
                 ) from e
-            raise
+            raise  # 403/429 fall through to execute's rate-limited error (H4)
 
         soup = BeautifulSoup(html_content, "html.parser")
         for script_or_style in soup(["script", "style"]):
@@ -560,7 +720,7 @@ class ParseHtmlPage(Tool):
 
         state[key] = output
 
-        keys_list = "\n".join(state.keys())
+        keys_list = "\n".join(k for k in state.keys() if not k.startswith("_"))
         tool_result += (
             f"""
         The data_storage currently contains the following keys:
@@ -578,11 +738,28 @@ class ParseHtmlPage(Tool):
         try:
             url = args["url"]
             key = args["key"]
+            # H1: sec.gov URLs must come from prior edgar_search/web_search outputs.
+            block_msg = _sec_url_block_message(url, state)
+            if block_msg:
+                logger.warning(f"parse_html_page blocked unseen SEC URL: {url}")
+                return ToolOutput(output=block_msg, error=block_msg)
+            host = _url_host(url)
+            if not _is_sec_host(host):
+                logger.info(f"parse_html_page fetching non-SEC URL host={host}")
             text_output = await self._parse_html_page(url)
             tool_result = await self._save_tool_output(text_output, key, state)
             return ToolOutput(output=tool_result)
         except RetryExhaustedError:
             raise
+        except aiohttp.ClientResponseError as e:
+            if e.status in (403, 429):
+                # H4: recoverable tool error — wait and retry with a different query.
+                error_msg = _rate_limited_message(args.get("url", ""), e.status)
+                logger.warning(f"Parse HTML page rate-limited: {error_msg}")
+                return ToolOutput(output=error_msg, error=error_msg)
+            error_msg = str(e)
+            logger.warning(f"Parse HTML page failed: {error_msg}")
+            return ToolOutput(output=error_msg, error=error_msg)
         except Exception as e:
             error_msg = str(e)
             logger.warning(f"Parse HTML page failed: {error_msg}")
@@ -678,7 +855,10 @@ class PriceHistory(Tool):
             params["resampleFreq"] = "1day"
 
         headers = {"Authorization": f"Token {self._api_key}"}
+        limiter = _rate_limiter_for_url(url)  # H4: <=2 req/s to the pricing API
         async with aiohttp.ClientSession() as session:
+            if limiter is not None:
+                await limiter.acquire()
             async with session.get(
                 url,
                 params=params,
@@ -758,13 +938,37 @@ class PriceHistory(Tool):
                 )
             return ToolOutput(output=self._records_to_csv(records))
         except aiohttp.ClientResponseError as e:
-            error_msg = f"Pricing data HTTP {e.status}: {e.message}"
+            if e.status in (403, 429):
+                # H4: recoverable tool error — wait and retry with a different query.
+                error_msg = _rate_limited_message(PRICING_API_HOST, e.status)
+            else:
+                error_msg = f"Pricing data HTTP {e.status}: {e.message}"
             logger.warning(error_msg)
             return ToolOutput(output=error_msg, error=error_msg)
         except Exception as e:
             error_msg = str(e)
             logger.warning(f"Pricing data fetch failed: {error_msg}")
             return ToolOutput(output=error_msg, error=error_msg)
+
+
+_MAX_LISTED_STATE_KEYS = 20
+
+
+def _data_storage_keys_hint(state: dict[str, Any]) -> str:
+    """List the usable data storage keys (internal '_' keys hidden), capped at 20,
+    with a pointer to parse_html_page when the storage is empty. (G3 harness plan H2.)"""
+    keys = [k for k in state.keys() if not k.startswith("_")]
+    shown = keys[:_MAX_LISTED_STATE_KEYS]
+    if shown:
+        listing = ", ".join(shown)
+        if len(keys) > _MAX_LISTED_STATE_KEYS:
+            listing += f", ... ({len(keys)} keys total, first {_MAX_LISTED_STATE_KEYS} shown)"
+    else:
+        listing = "(none)"
+    return (
+        f"Available data storage keys: {listing}. "
+        "If this list is empty, call parse_html_page first to store a document in the data storage."
+    )
 
 
 class RetrieveInformation(Tool):
@@ -827,7 +1031,8 @@ class RetrieveInformation(Tool):
         """Validate prompt placeholders, character ranges, and data storage keys. Returns the parsed ranges dict."""
         if not re.search(r"{{[^{}]+}}", prompt):
             raise ValueError(
-                "ERROR: Your prompt must include at least one key from data storage in the format {{key_name}}. Please try again with the correct format. You can add documents to the data storage with parse_html_page."
+                "ERROR: Your prompt must include at least one key from data storage in the format {{key_name}}. "
+                "Please try again with the correct format. " + _data_storage_keys_hint(state)
             )
 
         ranges_dict = {}
@@ -859,7 +1064,8 @@ class RetrieveInformation(Tool):
         for key in keys:
             if key not in state:
                 raise KeyError(
-                    f"ERROR: The key '{key}' was not found in the data storage. Available keys are: {', '.join(state.keys())}. Use the parse_html_page tool to add keys to the data storage."
+                    f"ERROR: The key '{key}' was not found in the data storage. "
+                    + _data_storage_keys_hint(state)
                 )
 
         return ranges_dict
