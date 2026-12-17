@@ -161,6 +161,20 @@ Harness error budget on the 1-question smoke is now zero tool-call errors; remai
 weakness is model-side (loops, restates the question in the answer) → SFT data quality
 (§6g items 9–12), not harness.
 
+### Round 3 (2026-12-17, smoke8/smoke9/smoke10 — 3 fresh questions: CZR EBITDAR, FTAI/AER/WLFC leverage, PFE/SGEN 8-K)
+
+- **Root-cause fix for masking:** the request schema is built from `Agent._tool_defs`,
+  not `Agent._tools`, so H12/H16/H17 previously only affected execution, not the schema.
+  Masking now goes through `TurnLimit.tool_filter` (schema) plus `_tools.pop` in
+  `_before_query` (execution), so a masked tool can neither be called nor executed.
+- **H15 v2:** blocked `www.sec.gov/Archives/...` URLs now always fall back to fetching
+  the filing's `-index.htm` (public read-only data), even when no search surfaced it.
+- **Smoke10 result:** 0 tool-call errors across all 3 questions; 2/3 clean
+  `submit_final_result`, 1/3 MaxTurnsExceeded with non-empty fallback answer (model
+  emitted text-only turns and never called any tool — model-side, not harness).
+- New analysis helper `g3/analyze2.py` counts only `kind == "tool_result"` records
+  (the old regex also matched tool names inside the schema JSON, inflating counts).
+
 Tests: `tests/test_g3_tools.py` (H8/H9/H10/H11), full suite 49 passed / 6 pre-existing
 failures (unchanged from clean HEAD).
 
