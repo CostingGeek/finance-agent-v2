@@ -149,6 +149,17 @@ Smoke progression (3 questions, `logs/g3-smoke*`):
 | g3-smoke3 (H8–H14) | 15 edgar 500, 10 calculator, 26 parse_html blocked | 0/3 | loops, no submit |
 | g3-smoke4 (H13v2+H15) | 6 parse_html blocked only; 0 edgar/0 retrieve/0 calc | 0/3 | streak nudges fire, model still loops |
 | g3-smoke5 (H16) | pending | pending | forced-submit masking at ≤2 turns |
+| g3-smoke6 (H16, 1 q) | **0** | 1/1 | forced submit works, clean answer |
+| g3-smoke7 (H17, 1 q) | **0** | 0/1 but non-empty answer via text fallback | per-tool caps force diversification (edgar capped at 30, model switched tools) |
+
+- **H17** `get_agent.py` — per-tool call caps per question (web 25, edgar 30, parse 25,
+  retrieve 25, price 15, calc 15); past the cap the tool is masked for the rest of the
+  question with an explanatory nudge. Smoke7: edgar_search hit its 30-call cap and the
+  model switched to retrieve/web instead of looping to 124 calls.
+
+Harness error budget on the 1-question smoke is now zero tool-call errors; remaining
+weakness is model-side (loops, restates the question in the answer) → SFT data quality
+(§6g items 9–12), not harness.
 
 Tests: `tests/test_g3_tools.py` (H8/H9/H10/H11), full suite 49 passed / 6 pre-existing
 failures (unchanged from clean HEAD).
