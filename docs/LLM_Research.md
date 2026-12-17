@@ -217,6 +217,52 @@ needs a password); WSL is no longer used for G3.
 - g3/ scripts: gen_questions.py, logs_to_sft.py, train_lora.py, smoke_train.py,
   judge_frontier.py (frontier jury, same rule as G2).
 
+## 6f. G3 results + learnings (2026-12-17, DONE — frontier-judged)
+
+Full writeup in `results/g3-summary.md`. Headline: **G3 (LoRA) 0.000 vs G1-W 0.009 mean
+partial credit under the frontier judge (mistral-large-latest), accuracy 0/27 both,
+delta −0.009** — the fine-tune did not lift rubric credit off the floor.
+
+Pipeline that worked (reuse tomorrow):
+1. Synthetic questions: `g3/gen_questions.py` (49 tickers disjoint from public set,
+   2×41 questions). Teacher = harness + `openai/mistral-large-latest` @ api.mistral.ai
+   (CUSTOM_ENDPOINT=https://api.mistral.ai/v1, CUSTOM_API_KEY=$MISTRAL_API_KEY,
+   CUSTOM_CONTEXT_WINDOW=131072; provider prefix mandatory). Logs in logs/g3-teacher*.
+2. `g3/logs_to_sft.py` -> 44/82 clean trajectories (tool call every turn, no nudges, no
+   error results, submit_final_result present) -> g3/sft_data.jsonl (44 recs, p50 15.9k tok).
+3. Train: `g3/train_lora.py` in `.venv-train` (torch 2.11.0+cu128 win-arm64 works).
+   bf16 base + LoRA r32/alpha64, 1 epoch, bs1 accum8, lr 1e-4, max_length 4096,
+   flash-SDPA wrapper (drop all-ones masks + repeat_kv for GQA; cudnn has no Blackwell
+   plan, flex needs triton which win-arm64 lacks), `USE_HUB_KERNELS=NO`,
+   `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`. 6 steps / 1727 s, loss 15.5->10.5.
+   Memory: 45.9 GB CUDA window; bf16 base 24.5 GB + ~7 GB transient at 4k w/ checkpointing.
+   OOM lessons: 16k math-attn OOMs; bf16@16k OOMs in backward; no-checkpoint @4k OOMs;
+   int8 torchao base fits but ~50 tok/s (too slow); prepare_model_for_kbit_training
+   fp32 upcast OOMs on bf16 base — use gradient_checkpointing_enable() directly.
+4. Export: merge -> `g3/convert_hf_to_gguf.py` (b13399; install gguf from git
+   `gguf-py` subdir — PyPI gguf 0.19.0 lacks `tensor_filter`) -> f16 GGUF ->
+   `g3/llama-bin/llama-quantize.exe` Q4_K_M (7.1 GB, 4.88 BPW) -> `lms import` as
+   `nemo-g3-q4km` (model key is bare `nemo-g3-q4km`, NOT costinggeek/...) ->
+   `lms load nemo-g3-q4km --context-length 65536 --ttl 86400 --identifier mistralai/nemo-g3-q4km`
+   (must run in background; TUI otherwise). Eval model id: `openai/mistralai/nemo-g3-q4km`.
+5. Eval: logs/g3-eval (27/27 answers) -> results/g3-answers.json ->
+   `g3/judge_frontier.py` (plain requests to /v1/chat/completions; mistralai SDK import
+   is broken in .venv; strip to first '{' last '}' when parsing) -> results/g3-frontier-judged.json.
+
+Behavior deltas G3 vs G1-W (371 vs 361 turns): tool-call turns 38% vs 34%; calculator 12x
+vs 0x; submit_final_result 5x vs 3x. Failure modes unchanged in kind (text-only turns,
+missing specific figures, hedging).
+
+Learnings / next levers for tomorrow:
+- 4096-token truncation cut off late-turn/submit signal — train at 8192 (fits with
+  checkpointing+flash patch; 16384 OOMs backward in the 45.9 GB window).
+- 44 clean trajectories is thin — regenerate teacher data with the fixed harness (disk
+  cache + tool-output cap now active), target >=150 clean, 2-3 epochs.
+- Behavior shift alone didn't convert to rubric credit under the frontier judge —
+  consider DPO/RL on judged reward, or accept that local 12B may be capped and use the
+  frontier model as the production agent (it generated the clean teacher data).
+- Judge note: `success=true`/answers present != correct; only frontier jury counts.
+
 ## 7. Runbook
 WSL/Ollama (legacy G1 runtime):
 cd /mnt/d/src/finance-agent-v2 (WSL Ubuntu)
