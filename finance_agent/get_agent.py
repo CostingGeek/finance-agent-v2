@@ -1,6 +1,8 @@
 import hashlib
+import json
 import os
 from pathlib import Path
+from typing import Any
 
 from model_library.agent import Agent, AgentConfig, AgentHooks, ErrorTurn, TimeLimit, ToolCallRecord, TurnLimit, TurnResult, default_before_query, default_determine_answer, truncate_oldest
 from model_library.base import LLM, LLMConfig, RawResponse, TextInput
@@ -247,6 +249,20 @@ def get_agent(
 
     selected_tools.append(SubmitFinalResult())
 
+    # H12/H13/H14 state (docs/G3_Harness_Plan.md):
+    # - agent_ref lets _before_query mask/unmask retrieve_information depending on
+    #   whether the data storage holds any document yet (Agent._tools is consulted at
+    #   query time, so removing the tool removes it from the schema the model sees).
+    # - storage_keys mirrors the non-internal data storage keys, refreshed on each
+    #   tool result.
+    # - call_sig_counts detects identical repeated tool calls (loop detection).
+    # - retrieve_fail_streak counts consecutive failed retrieve_information calls.
+    agent_ref: dict[str, Any] = {}
+    storage_keys: set[str] = set()
+    call_sig_counts: dict[tuple[str, str], int] = {}
+    retrieve_fail_streak = {"n": 0}
+    recent_tool_names: list[str] = []  # H13 v2: consecutive same-name streak
+
     # Agent loop stop behavior:
     #
     # The loop exits when:
@@ -389,6 +405,50 @@ def get_agent(
                 )
         turn_counter["n"] += 1
         nudges: list[str] = []
+
+        # H12: mask retrieve_information while the data storage is empty — the call can
+        # only fail, and an unlisted tool cannot be called at all.
+        agent = agent_ref.get("agent")
+        if agent is not None:
+            if storage_keys:
+                agent._tools.setdefault(
+                    "retrieve_information",
+                    next(t for t in selected_tools if t.name == "retrieve_information"),
+                )
+            else:
+                agent._tools.pop("retrieve_information", None)
+
+        # H13: identical repeated tool calls will not change their result.
+        repeated = [
+            (name, n) for (name, _args), n in call_sig_counts.items() if n >= 3
+        ]
+        if repeated:
+            desc = "; ".join(f"{name} x{n}" for name, n in repeated[:3])
+            nudges.append(
+                f"You have already called {desc} with the exact same arguments. Repeating a call "
+                "with identical arguments returns the identical result — use the earlier result, "
+                "call a different tool with different arguments, or call submit_final_result now."
+            )
+        # H13 v2: same tool called many times in a row (args may vary slightly) is a loop.
+        if len(recent_tool_names) >= 4 and len(set(recent_tool_names[-4:])) == 1:
+            streak_name = recent_tool_names[-1]
+            nudges.append(
+                f"You have called {streak_name} 4+ times in a row. Switch to a different tool "
+                "(or use the results you already have), or call submit_final_result now with "
+                "your best current answer."
+            )
+
+        # H14: after several failed retrieve_information calls, spell out the exit ramps.
+        if retrieve_fail_streak["n"] >= 3:
+            keys = sorted(storage_keys)
+            keys_txt = ", ".join(keys[:20]) if keys else "(data storage is empty)"
+            nudges.append(
+                f"retrieve_information has failed {retrieve_fail_streak['n']} times in a row. "
+                f"Available data storage keys: {keys_txt}. Use one of these keys exactly, "
+                "call parse_html_page to store a new document, call a different tool, "
+                "or call submit_final_result with your best current answer."
+            )
+
         if parameters.max_turns:
             remaining = parameters.max_turns - turn_counter["n"]
             if 0 <= remaining <= 2:
@@ -397,6 +457,14 @@ def get_agent(
                     "You MUST call submit_final_result now with your best current answer; "
                     "do not call any other tool."
                 )
+                # H16: hard-enforce the deadline — with <=2 turns left, mask every tool
+                # except submit_final_result so a looping model is forced to submit
+                # instead of ending on MaxTurnsExceeded with an empty answer.
+                agent = agent_ref.get("agent")
+                if agent is not None:
+                    for tname in list(agent._tools.keys()):
+                        if tname != "submit_final_result":
+                            agent._tools.pop(tname, None)
         if isinstance(last_error, MaxContextWindowExceededError):
             return truncate_oldest(history)
         # Local servers report context overflow as a plain 400 BadRequestError, not
@@ -458,6 +526,21 @@ def get_agent(
         hint = TOOL_ERROR_HINTS.get(record.tool_call.name)
         if hint and (record.error is not None or record.tool_output.error):
             tool_error_hints[record.tool_call.id] = hint
+        # H12/H13/H14 bookkeeping.
+        storage_keys.clear()
+        storage_keys.update(k for k in state.keys() if not k.startswith("_"))
+        try:
+            args_sig = json.dumps(record.tool_call.parsed_args or {}, sort_keys=True, default=str)
+        except Exception:
+            args_sig = str(record.tool_call.args)
+        call_sig_counts[(record.tool_call.name, args_sig)] = (
+            call_sig_counts.get((record.tool_call.name, args_sig), 0) + 1
+        )
+        failed = record.error is not None or bool(record.tool_output.error)
+        if record.tool_call.name == "retrieve_information":
+            retrieve_fail_streak["n"] = retrieve_fail_streak["n"] + 1 if failed else 0
+        recent_tool_names.append(record.tool_call.name)
+        del recent_tool_names[:-10]
 
     def _should_stop(turn_result: TurnResult) -> bool:
         """Never stop on text-only responses.
@@ -467,7 +550,7 @@ def get_agent(
         """
         return False
 
-    return Agent(
+    agent = Agent(
         llm=llm,
         tools=selected_tools,
         name="finance",
@@ -483,3 +566,5 @@ def get_agent(
             determine_answer=_determine_answer,
         ),
     )
+    agent_ref["agent"] = agent  # H12: _before_query masks tools via this reference
+    return agent

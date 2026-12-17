@@ -100,7 +100,7 @@ class H1UrlAllowlistTests(_CacheOffTestCase):
             {"url": "https://example.com/b", "title": "other"},
             {"title": "no url"},
         ]
-        with patch.object(tool, "_execute_search", AsyncMock(return_value=results)):
+        with patch.object(tool, "_execute_search", AsyncMock(return_value=(results, []))):
             state: dict = {}
             out = await tool.execute({"search_query": "q"}, state, LOGGER)
         self.assertFalse(out.error)
@@ -137,7 +137,7 @@ class H1UrlAllowlistTests(_CacheOffTestCase):
             with patch.object(tools_mod, "TOOL_CACHE_DIR", tmp):
                 tool = TavilyWebSearch(tavily_api_key="test-key")
                 results = [{"url": SEC_INDEX_URL, "title": "filing"}]
-                with patch.object(tool, "_execute_search", AsyncMock(return_value=results)):
+                with patch.object(tool, "_execute_search", AsyncMock(return_value=(results, []))):
                     state1: dict = {}
                     out1 = await tool.execute({"search_query": "q"}, state1, LOGGER)
                     self.assertFalse(out1.error)
@@ -195,10 +195,11 @@ class H2RetrieveInformationFeedbackTests(_CacheOffTestCase):
     def test_empty_storage_says_call_parse_html_page_first(self) -> None:
         with self.assertRaises(ValueError) as cm:
             self._tool()._validate_inputs("no placeholder at all", [], {})
-        self.assertIn("call parse_html_page first", str(cm.exception))
+        self.assertIn("parse_html_page", str(cm.exception))
+        self.assertIn("EMPTY", str(cm.exception))
         with self.assertRaises(KeyError) as cm2:
             self._tool()._validate_inputs("x {{doc}}", [], {})
-        self.assertIn("call parse_html_page first", str(cm2.exception))
+        self.assertIn("not found in the data storage", str(cm2.exception))
 
     async def test_execute_returns_key_feedback_as_tool_error(self) -> None:
         tool = self._tool()
@@ -292,6 +293,93 @@ class H4RateLimitHygieneTests(_CacheOffTestCase):
         msg = _sec_url_block_message("https://www.sec.gov/ghost", {})
         self.assertIsNotNone(msg)
         self.assertIn("(none yet)", msg or "")
+
+
+class H8EdgarSanitizedRetryTests(_CacheOffTestCase):
+    async def test_500_falls_back_to_sanitized_query(self) -> None:
+        tool = EDGARSearch(sec_api_key="k")
+        calls: list[dict] = []
+
+        async def fake_execute(**kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                raise _http_error(500)
+            return [{"accessionNo": "1"}]
+
+        with patch.object(tool, "_execute_search", AsyncMock(side_effect=fake_execute)):
+            out = await tool.execute(
+                {"search_query": "CRWD (financials)!", "start_date": "2024-01-01"},
+                {},
+                LOGGER,
+            )
+        self.assertFalse(out.error)
+        self.assertIn("sanitized query 'CRWD (financials)'", out.output)
+        self.assertNotIn("start_date", calls[1])
+
+    def test_sanitize_query_strips_odd_chars(self) -> None:
+        self.assertEqual(EDGARSearch._sanitize_query('a"b" * c&d'), 'a"b" * c d')
+        self.assertEqual(EDGARSearch._sanitize_query("!!!"), "10-K")
+
+
+class H9RetrieveRepeatGuardTests(unittest.TestCase):
+    def _tool(self) -> RetrieveInformation:
+        return RetrieveInformation(llm=MagicMock())
+
+    def test_repeated_missing_key_says_stop(self) -> None:
+        state: dict = {"real_doc": "text"}
+        for _ in range(2):
+            with self.assertRaises(KeyError):
+                self._tool()._validate_inputs("x {{ghost}}", [], state)
+        with self.assertRaises(KeyError) as cm:
+            self._tool()._validate_inputs("x {{ghost}}", [], state)
+        self.assertIn("STOP", str(cm.exception))
+        self.assertIn("real_doc", str(cm.exception))
+
+
+class H10CalculatorHintTests(_CacheOffTestCase):
+    async def test_invalid_expression_lists_supported_syntax(self) -> None:
+        from finance_agent.tools import Calculator
+
+        out = await Calculator().execute({"expression": "5 +"}, {}, LOGGER)
+        self.assertTrue(out.error)
+        self.assertIn("Supported syntax", out.output)
+
+
+class H15ParseHtmlIndexFallbackTests(_CacheOffTestCase):
+    async def test_blocked_doc_url_fetches_index_page(self) -> None:
+        from finance_agent.tools import ParseHtmlPage
+
+        tool = ParseHtmlPage()
+        cik, acc = "1535527", "0001535527-24-000007"
+        index_url = f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{acc}-index.htm"
+        doc_url = f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{acc}_10K.pdf"
+        state: dict = {"_seen_urls": {index_url}}
+        with patch.object(tool, "_parse_html_page", AsyncMock(return_value="INDEX CONTENT")) as m:
+            out = await tool.execute({"url": doc_url, "key": "crwd_10k"}, state, LOGGER)
+        self.assertFalse(out.error)
+        self.assertIn("INDEX CONTENT", state["crwd_10k"])
+        self.assertIn("was not in prior tool outputs", out.output)
+        m.assert_awaited_once_with(index_url)
+
+    async def test_blocked_non_derivable_url_still_blocked(self) -> None:
+        from finance_agent.tools import ParseHtmlPage
+
+        tool = ParseHtmlPage()
+        out = await tool.execute(
+            {"url": "https://www.sec.gov/ghost", "key": "k"}, {"_seen_urls": set()}, LOGGER
+        )
+        self.assertTrue(out.error)
+
+
+class H11WebSearchDateFallbackTests(_CacheOffTestCase):
+    async def test_bad_date_falls_back_instead_of_failing(self) -> None:
+        tool = TavilyWebSearch(tavily_api_key="test-key")
+        with patch.object(
+            tool, "_execute_search", AsyncMock(return_value=([], ["end_date '2023-12-32' is not YYYY-MM-DD; using 2026-03-01"]))
+        ):
+            out = await tool.execute({"search_query": "x", "end_date": "2023-12-32"}, {}, LOGGER)
+        # _execute_search handles the fallback itself; here we just assert the note plumbing
+        self.assertIn("not YYYY-MM-DD", out.output)
 
 
 if __name__ == "__main__":

@@ -344,7 +344,13 @@ class Calculator(Tool):
             return ToolOutput(output=error_msg, error=error_msg)
         except Exception as e:
             logger.warning(f"Calculator error for '{expression}': {e}")
-            error_msg = f"Error: invalid expression '{expression}'"
+            # H10 (docs/G3_Harness_Plan.md): tell the model the accepted grammar so it
+            # can repair the expression instead of retrying the identical string.
+            error_msg = (
+                f"Error: invalid expression '{expression}'. "
+                "Supported syntax: numbers, + - * / ** % ( ) and functions "
+                "abs() min() max() sqrt() log() log10(). No variables, commas, or units."
+            )
             return ToolOutput(output=error_msg, error=error_msg)
 
 
@@ -418,22 +424,33 @@ class TavilyWebSearch(Tool):
         start_date: str | None = None,
         end_date: str = MAX_END_DATE,
         number_of_results: int = 10,
-    ) -> list[dict[str, Any]]:
+    ) -> tuple[list[dict[str, Any]], list[str]]:
         kwargs = {}
+        date_notes: list[str] = []
 
+        # H11 (docs/G3_Harness_Plan.md): a malformed date should not burn a model turn —
+        # fall back to the default range and say so, instead of raising.
         if end_date:
-            _validate_date_format("end_date", end_date)
-            end_date = min(end_date, MAX_END_DATE)
+            if _DATE_REGEX.match(end_date):
+                end_date = min(end_date, MAX_END_DATE)
+            else:
+                date_notes.append(f"end_date '{end_date}' is not YYYY-MM-DD; using {MAX_END_DATE}")
+                end_date = MAX_END_DATE
 
         if start_date:
-            _validate_date_format("start_date", start_date)
-            start_date = min(start_date, MAX_END_DATE)
-            if start_date > end_date:
-                raise ValueError(
-                    f"Parameter start_date '{start_date}' was set to a date that is later than end_date '{end_date}'"
-                )
+            if _DATE_REGEX.match(start_date):
+                start_date = min(start_date, MAX_END_DATE)
+                if start_date > end_date:
+                    date_notes.append(
+                        f"start_date '{start_date}' is later than end_date '{end_date}'; ignoring start_date"
+                    )
+                else:
+                    kwargs["start_date"] = start_date
+            else:
+                date_notes.append(f"start_date '{start_date}' is not YYYY-MM-DD; ignoring it")
 
-            kwargs["start_date"] = start_date
+        if date_notes and end_date != MAX_END_DATE:
+            end_date = min(end_date, MAX_END_DATE)
 
         response = await call_tavily_with_usage(
             self.client.search,
@@ -445,7 +462,7 @@ class TavilyWebSearch(Tool):
             **kwargs,
         )
 
-        return response.get("results", [])
+        return response.get("results", []), date_notes
 
     @_tool_disk_cache("web_search")
     async def execute(
@@ -453,9 +470,12 @@ class TavilyWebSearch(Tool):
     ) -> ToolOutput:
         try:
             kwargs = {k: v for k, v in args.items() if k in self.parameters}
-            results = await self._execute_search(**kwargs)
+            results, date_notes = await self._execute_search(**kwargs)
             _record_seen_urls(state, _urls_from_web_results(results))  # H1: allowlist source
-            return ToolOutput(output=json.dumps(results, default=str))
+            output = json.dumps(results, default=str)
+            if date_notes:
+                output = "[note: " + "; ".join(date_notes) + "]\n" + output
+            return ToolOutput(output=output)
         except Exception as e:
             error_msg = str(e)
             logger.warning(f"Web search failed: {error_msg}")
@@ -617,6 +637,14 @@ class EDGARSearch(Tool):
 
         return results
 
+    @staticmethod
+    def _sanitize_query(q: str) -> str:
+        """H8: strip characters the SEC full-text endpoint 500s on, keeping phrase
+        quotes, wildcards and Boolean operators."""
+        cleaned = re.sub(r'[^A-Za-z0-9 _"*()\-]', " ", q)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        return cleaned or "10-K"
+
     @_tool_disk_cache("edgar_search")
     async def execute(
         self, args: dict[str, Any], state: dict[str, Any], logger: logging.Logger
@@ -636,6 +664,36 @@ class EDGARSearch(Tool):
                 raise RetryExhaustedError(
                     f"SEC API retry attempts exhausted for HTTP {e.status}"
                 ) from e
+            if e.status in (400, 500):
+                # H8: SEC full-text search intermittently 500s (usually rate limiting in
+                # disguise). Retry with backoff + a sanitized query, smaller page, and
+                # default date range instead of burning a model turn on the raw 500.
+                sanitized = self._sanitize_query(str(args.get("search_query", "")))
+                retry_kwargs: dict[str, Any] = {
+                    "search_query": sanitized,
+                    "top_n_results": 10,
+                }
+                if args.get("form_types"):
+                    retry_kwargs["form_types"] = args["form_types"]
+                if args.get("ciks"):
+                    retry_kwargs["ciks"] = args["ciks"]
+                last_retry_e: Exception | None = None
+                for attempt, backoff in enumerate((1.0, 3.0), start=1):
+                    await asyncio.sleep(backoff)
+                    try:
+                        results = await self._execute_search(**retry_kwargs)
+                        _record_seen_urls(state, _urls_from_edgar_results(results))
+                        note = (
+                            f"[note: original query failed with HTTP {e.status}; "
+                            f"succeeded on retry {attempt} with sanitized query '{sanitized}', "
+                            f"default date range, top 10]\n"
+                        )
+                        return ToolOutput(output=note + json.dumps(results, default=str))
+                    except Exception as retry_e:
+                        last_retry_e = retry_e
+                error_msg = f"{e} (sanitized retries also failed: {last_retry_e})"
+                logger.warning(f"EDGAR search failed: {error_msg}")
+                return ToolOutput(output=error_msg, error=error_msg)
             error_msg = str(e)
             logger.warning(f"EDGAR search failed: {error_msg}")
             return ToolOutput(output=error_msg, error=error_msg)
@@ -741,6 +799,37 @@ class ParseHtmlPage(Tool):
             # H1: sec.gov URLs must come from prior edgar_search/web_search outputs.
             block_msg = _sec_url_block_message(url, state)
             if block_msg:
+                # H15: the model often constructs a document URL (e.g. ..._10K.pdf) under a
+                # filing directory that WAS surfaced by edgar_search. Instead of just
+                # blocking, fetch the filing's index page (which is in the seen-URL set)
+                # and hand back its document links, so the turn still makes progress.
+                m = re.match(
+                    r"https://www\.sec\.gov/Archives/edgar/data/(\d+)/([0-9\-]+)/(.+)",
+                    url,
+                )
+                if m:
+                    cik, accession, _rest = m.groups()
+                    index_url = (
+                        f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/"
+                        f"{accession}-index.htm"
+                    )
+                    seen = state.get("_seen_urls", set())
+                    if index_url in seen:
+                        try:
+                            text_output = await self._parse_html_page(index_url)
+                            save_key = key if not str(key).startswith("_") else f"index_{accession}"
+                            tool_result = await self._save_tool_output(
+                                text_output, save_key, state
+                            )
+                            note = (
+                                f"NOTE: '{url}' was not in prior tool outputs, so it was not fetched. "
+                                f"The filing index page was fetched instead and stored under the key "
+                                f"'{save_key}'. Pick an actual document link from that index page for "
+                                f"parse_html_page; do not construct document URLs yourself.\n\n"
+                            )
+                            return ToolOutput(output=note + tool_result)
+                        except Exception as idx_e:
+                            logger.warning(f"parse_html_page index fallback failed: {idx_e}")
                 logger.warning(f"parse_html_page blocked unseen SEC URL: {url}")
                 return ToolOutput(output=block_msg, error=block_msg)
             host = _url_host(url)
@@ -1030,6 +1119,15 @@ class RetrieveInformation(Tool):
     ) -> dict[str, tuple[int, int]]:
         """Validate prompt placeholders, character ranges, and data storage keys. Returns the parsed ranges dict."""
         if not re.search(r"{{[^{}]+}}", prompt):
+            # H9: when the storage is empty this call can never succeed — say so bluntly
+            # so the model stops retrying and calls parse_html_page instead.
+            if not any(not k.startswith("_") for k in state):
+                raise ValueError(
+                    "ERROR: The data storage is EMPTY — retrieve_information will ALWAYS fail right now. "
+                    "Do NOT call retrieve_information again until a parse_html_page call has succeeded "
+                    "and stored a document. Call parse_html_page next, or submit_final_result if you "
+                    "already have enough information."
+                )
             raise ValueError(
                 "ERROR: Your prompt must include at least one key from data storage in the format {{key_name}}. "
                 "Please try again with the correct format. " + _data_storage_keys_hint(state)
@@ -1063,10 +1161,21 @@ class RetrieveInformation(Tool):
 
         for key in keys:
             if key not in state:
-                raise KeyError(
+                # H9: count repeated asks for the same missing key; after the second time,
+                # tell the model to stop asking for it.
+                bad = state.setdefault("_retrieve_bad_keys", {})
+                bad[key] = int(bad.get(key, 0)) + 1
+                msg = (
                     f"ERROR: The key '{key}' was not found in the data storage. "
                     + _data_storage_keys_hint(state)
+                    + " Copy one of the listed keys EXACTLY into {{...}}."
                 )
+                if bad[key] >= 2:
+                    msg += (
+                        f" STOP: you have asked for '{key}' {bad[key]} times and it does not exist. "
+                        "Do not request it again."
+                    )
+                raise KeyError(msg)
 
         return ranges_dict
 

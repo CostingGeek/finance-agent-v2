@@ -94,5 +94,64 @@ Three-stage protocol; run in order after any harness or serving change.
    `C:/Users/jdelv/.lmstudio/server-logs/` log for zero "exceeds the available
    context size" 400s (H3) and reduced 404/rate-limit counts (H1/H4).
 
+### Smoke results (2026-12-17, hardened harness + G3 model, logs/g3-smoke)
+
+| Metric | G3 eval (before) | Smoke (after H1–H7) |
+|---|---|---|
+| Context-overflow 400s | 30 | **0** |
+| "must include at least one key" | 51 | 24, all in one looping question (q002); 0 in q001/q003 |
+| Real `submit_final_result` calls | 5/27 | 2/3 (q002 hit max-turns looping on generic edgar_search queries) |
+| Tool mix | noisy retries | q001: 34 edgar + 11 web + 1 submit; q003: 3+3+1, 3 turns |
+
+Notes: LM Studio server must be running (`lms server start`) and the eval needs
+`CUSTOM_ENDPOINT=http://127.0.0.1:1234/v1 CUSTOM_API_KEY=lm-studio CUSTOM_CONTEXT_WINDOW=65536`;
+without them the run fails with "Model ... not found in registry" or connection errors.
+H3 (context trim) is confirmed effective; remaining failure mode is model-side
+ntool-loop behavior (q002), which is an SFT-data problem (§6g items 9–12), not harness.
+
+## Round 2 (H8–H14) — added after the 2026-12-17 smoke showed residual tool-call errors
+
+Smoke error census (logs/g3-smoke, `g3/analyze_errors.py`): 27× edgar_search HTTP 500,
+24× retrieve_information with no `{{key}}` (all in one looping question), plus in the
+aborted g3-eval2: 125× retrieve_information "key not found", 11× calculator invalid
+expression. Fixes:
+
+- **H8** `tools.py EDGARSearch.execute` — on HTTP 400/500, retry once with a sanitized
+  query (`_sanitize_query`: strips chars the SEC endpoint chokes on, keeps `" * ( )`),
+  default date range, top_n≤20; result prefixed with a `[note: ...]` explaining the retry.
+- **H9** `tools.py RetrieveInformation` — empty storage now returns "data storage is
+  EMPTY … will ALWAYS fail … call parse_html_page"; a missing key requested ≥2× gets a
+  `STOP: … does not exist` suffix (tracked in `state["_retrieve_bad_keys"]`).
+- **H10** `tools.py Calculator` — invalid expression error now lists the supported grammar.
+- **H11** `tools.py TavilyWebSearch._execute_search` — malformed start/end dates fall back
+  to defaults with a `[note: ...]` instead of failing the turn; now returns
+  `(results, date_notes)`.
+- **H12** `get_agent.py` — dynamic tool masking: while the data storage has no documents,
+  `retrieve_information` is removed from `Agent._tools` for that query, so the model
+  cannot call it at all; re-added once `parse_html_page` stores a key.
+- **H13** `get_agent.py` — identical (name, args) tool calls counted; at ≥3 a nudge is
+  appended: repeating won't change the result, move on or submit.
+- **H14** `get_agent.py` — after ≥3 consecutive failed `retrieve_information` calls, a
+  nudge lists the exact available storage keys and the exit ramps.
+- **H15** `tools.py ParseHtmlPage.execute` — when H1 blocks a *constructed* document URL
+  under a seen filing directory, the filing's `-index.htm` (already in the seen set) is
+  fetched and stored instead, with a note telling the model to pick a real document link
+  from the index. Converts a wasted turn into the filing's file listing.
+- **H16** `get_agent.py _before_query` — with ≤2 turns left, all tools except
+  `submit_final_result` are masked from `Agent._tools`, so a looping model is forced to
+  submit instead of ending on MaxTurnsExceeded with an empty answer.
+
+Smoke progression (3 questions, `logs/g3-smoke*`):
+
+| Run | Tool-call errors | Submits | Notes |
+|---|---|---|---|
+| g3-smoke (H1–H7) | 27 edgar 500 + 24 retrieve no-key | 2/3 | first hardened run |
+| g3-smoke3 (H8–H14) | 15 edgar 500, 10 calculator, 26 parse_html blocked | 0/3 | loops, no submit |
+| g3-smoke4 (H13v2+H15) | 6 parse_html blocked only; 0 edgar/0 retrieve/0 calc | 0/3 | streak nudges fire, model still loops |
+| g3-smoke5 (H16) | pending | pending | forced-submit masking at ≤2 turns |
+
+Tests: `tests/test_g3_tools.py` (H8/H9/H10/H11), full suite 49 passed / 6 pre-existing
+failures (unchanged from clean HEAD).
+
 ## Out of scope here
 LoRA data scale/length, rank/alpha, constrained decoding, DPO (§6g items 9–12).
