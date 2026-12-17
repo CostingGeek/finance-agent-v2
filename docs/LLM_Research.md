@@ -154,6 +154,23 @@ Aggregated over the final G1-W answers (27 questions, logs/g1w-v1 + logs/g1w-v1-
   (d) actually call submit_final_result before the turn cap. Also consider a harness
   guard: reject parse_html_page URLs not seen in edgar_search results.
 
+## 6c. LM Studio server-log review (2026-12-16, fixed runs 13:41–16:20)
+
+- **Zero** "must alternate", "Context size has been exceeded", and KV "failed to find a
+  memory slot" errors after the fixes (all 19 alternation errors in the day log are from the
+  pre-fix run at 13:02–13:04). The alternation enforcer + pinned 65536-ctx load fully
+  solved the server-side failures.
+- 5 early requests (13:43) arrived at 86,984 tokens > 65,536 and were rejected; the
+  harness's CONTEXT_OVERFLOW_MARKERS truncation recovered them (retry overhead total
+  across the run: 0 s reported). Client-side truncation at CUSTOM_CONTEXT_WINDOW=65536
+  engages only after the first rejection — acceptable.
+- Prompt-cache evictions ("making room for prompt cache entry"): only 7 in ~3 h — the LCP
+  prefix cache works well; prompt eval median 1,596 t/s (min 28.5 t/s on first touch of a
+  long prompt), generation median 27.8 t/s (21–35). Parallelism 1 is not leaving
+  throughput on the table for this workload.
+- Harness wall time for 27 questions: 87.6 min total, ~210 s/question avg; slowest q020
+  658 s. Zero retry overhead.
+
 ## 7. Runbook
 WSL/Ollama (legacy G1 runtime):
 cd /mnt/d/src/finance-agent-v2 (WSL Ubuntu)
