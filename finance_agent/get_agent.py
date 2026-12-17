@@ -262,6 +262,19 @@ def get_agent(
     call_sig_counts: dict[tuple[str, str], int] = {}
     retrieve_fail_streak = {"n": 0}
     recent_tool_names: list[str] = []  # H13 v2: consecutive same-name streak
+    tool_call_totals: dict[str, int] = {}  # H17: per-tool call cap per question
+
+    # H17: per-tool call caps. A fine-tuned model can loop one tool 100+ times per
+    # question; past the cap the tool is masked for the rest of the question so the
+    # model must diversify or submit.
+    TOOL_CALL_CAPS = {
+        "web_search": 25,
+        "edgar_search": 30,
+        "parse_html_page": 25,
+        "retrieve_information": 25,
+        "price_history": 15,
+        "calculator": 15,
+    }
 
     # Agent loop stop behavior:
     #
@@ -438,6 +451,18 @@ def get_agent(
                 "your best current answer."
             )
 
+        # H17: per-tool call cap — mask tools past their cap for the rest of the question.
+        agent = agent_ref.get("agent")
+        if agent is not None:
+            for tname, cap in TOOL_CALL_CAPS.items():
+                if tool_call_totals.get(tname, 0) >= cap and tname in agent._tools:
+                    agent._tools.pop(tname, None)
+                    nudges.append(
+                        f"{tname} has been called {tool_call_totals[tname]} times (cap {cap}) and is "
+                        "now disabled for the rest of this question. Use the results you already "
+                        "have, call a different tool, or call submit_final_result now."
+                    )
+
         # H14: after several failed retrieve_information calls, spell out the exit ramps.
         if retrieve_fail_streak["n"] >= 3:
             keys = sorted(storage_keys)
@@ -536,6 +561,7 @@ def get_agent(
         call_sig_counts[(record.tool_call.name, args_sig)] = (
             call_sig_counts.get((record.tool_call.name, args_sig), 0) + 1
         )
+        tool_call_totals[record.tool_call.name] = tool_call_totals.get(record.tool_call.name, 0) + 1
         failed = record.error is not None or bool(record.tool_output.error)
         if record.tool_call.name == "retrieve_information":
             retrieve_fail_streak["n"] = retrieve_fail_streak["n"] + 1 if failed else 0
