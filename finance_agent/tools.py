@@ -813,23 +813,25 @@ class ParseHtmlPage(Tool):
                         f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/"
                         f"{accession}-index.htm"
                     )
-                    seen = state.get("_seen_urls", set())
-                    if index_url in seen:
-                        try:
-                            text_output = await self._parse_html_page(index_url)
-                            save_key = key if not str(key).startswith("_") else f"index_{accession}"
-                            tool_result = await self._save_tool_output(
-                                text_output, save_key, state
-                            )
-                            note = (
-                                f"NOTE: '{url}' was not in prior tool outputs, so it was not fetched. "
-                                f"The filing index page was fetched instead and stored under the key "
-                                f"'{save_key}'. Pick an actual document link from that index page for "
-                                f"parse_html_page; do not construct document URLs yourself.\n\n"
-                            )
-                            return ToolOutput(output=note + tool_result)
-                        except Exception as idx_e:
-                            logger.warning(f"parse_html_page index fallback failed: {idx_e}")
+                    # H15 v2: the referenced filing's index page is public, read-only
+                    # sec.gov data; fetching it is safe even when the URL wasn't surfaced
+                    # by a search tool. It converts a blocked turn into the filing's
+                    # actual file listing.
+                    try:
+                        text_output = await self._parse_html_page(index_url)
+                        save_key = key if not str(key).startswith("_") else f"index_{accession}"
+                        tool_result = await self._save_tool_output(
+                            text_output, save_key, state
+                        )
+                        note = (
+                            f"NOTE: '{url}' was not in prior tool outputs, so it was not fetched. "
+                            f"The filing index page was fetched instead and stored under the key "
+                            f"'{save_key}'. Pick an actual document link from that index page for "
+                            f"parse_html_page; do not construct document URLs yourself.\n\n"
+                        )
+                        return ToolOutput(output=note + tool_result)
+                    except Exception as idx_e:
+                        logger.warning(f"parse_html_page index fallback failed: {idx_e}")
                 logger.warning(f"parse_html_page blocked unseen SEC URL: {url}")
                 return ToolOutput(output=block_msg, error=block_msg)
             host = _url_host(url)

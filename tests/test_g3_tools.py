@@ -57,18 +57,30 @@ class H1UrlAllowlistTests(_CacheOffTestCase):
         tool = ParseHtmlPage()
         tool._parse_html_page = AsyncMock(return_value="should not be fetched")
         state: dict = {"_seen_urls": {SEC_INDEX_URL, "https://example.com/a"}}
-        url = (
-            "https://www.sec.gov/Archives/edgar/data/999999/"
-            "000000000099000001/000000000099000001-index.htm"
-        )
+        # non-Archives sec.gov URL: no index fallback applies, must stay blocked
+        url = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000999999"
         out = await tool.execute({"url": url, "key": "doc"}, state, LOGGER)
         self.assertTrue(out.error)
         self.assertIn("edgar_search", out.output)
         self.assertIn("web_search", out.output)
         self.assertIn("Seen URLs", out.output)
-        self.assertIn(SEC_INDEX_URL, out.output)  # seen URLs are listed (cap 10)
-        tool._parse_html_page.assert_not_called()
-        self.assertNotIn("doc", state)
+        tool._parse_html_page.assert_not_awaited()
+
+    async def test_parse_html_page_archives_url_falls_back_to_index(self) -> None:
+        # H15 v2: an Archives document/index URL not in seen URLs triggers fetching
+        # the filing index page instead of a plain block.
+        tool = ParseHtmlPage()
+        tool._parse_html_page = AsyncMock(return_value="INDEX LISTING")
+        state: dict = {"_seen_urls": set()}
+        url = (
+            "https://www.sec.gov/Archives/edgar/data/999999/"
+            "000000000099000001/000000000099000001_10K.pdf"
+        )
+        out = await tool.execute({"url": url, "key": "doc"}, state, LOGGER)
+        self.assertFalse(out.error)
+        self.assertIn("INDEX LISTING", state["doc"])
+        self.assertIn("was not in prior tool outputs", out.output)
+        tool._parse_html_page.assert_awaited_once()
 
     async def test_parse_html_page_allows_seen_sec_url_exact_and_directory_prefix(self) -> None:
         tool = ParseHtmlPage()

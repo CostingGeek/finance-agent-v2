@@ -419,17 +419,12 @@ def get_agent(
         turn_counter["n"] += 1
         nudges: list[str] = []
 
-        # H12: mask retrieve_information while the data storage is empty — the call can
-        # only fail, and an unlisted tool cannot be called at all.
+        # H12: mask retrieve_information while the data storage is empty. Schema-side
+        # masking happens in _tool_filter; here we also drop it from Agent._tools so a
+        # hallucinated call for it fails fast instead of executing.
         agent = agent_ref.get("agent")
-        if agent is not None:
-            if storage_keys:
-                agent._tools.setdefault(
-                    "retrieve_information",
-                    next(t for t in selected_tools if t.name == "retrieve_information"),
-                )
-            else:
-                agent._tools.pop("retrieve_information", None)
+        if agent is not None and not storage_keys:
+            agent._tools.pop("retrieve_information", None)
 
         # H13: identical repeated tool calls will not change their result.
         repeated = [
@@ -451,17 +446,19 @@ def get_agent(
                 "your best current answer."
             )
 
-        # H17: per-tool call cap — mask tools past their cap for the rest of the question.
+        # H17: per-tool call cap nudges + execution-side masking (schema-side in
+        # _tool_filter). Once capped, the tool is disabled for the rest of the question.
         agent = agent_ref.get("agent")
-        if agent is not None:
-            for tname, cap in TOOL_CALL_CAPS.items():
-                if tool_call_totals.get(tname, 0) >= cap and tname in agent._tools:
+        for tname, cap in TOOL_CALL_CAPS.items():
+            if tool_call_totals.get(tname, 0) >= cap:
+                if agent is not None:
                     agent._tools.pop(tname, None)
-                    nudges.append(
-                        f"{tname} has been called {tool_call_totals[tname]} times (cap {cap}) and is "
-                        "now disabled for the rest of this question. Use the results you already "
-                        "have, call a different tool, or call submit_final_result now."
-                    )
+                nudges.append(
+                    f"{tname} has been called {tool_call_totals[tname]} times (cap {cap}) and is "
+                    "now disabled for the rest of this question. Use the results you already "
+                    "have, call a different tool, or call submit_final_result now."
+                )
+                break
 
         # H14: after several failed retrieve_information calls, spell out the exit ramps.
         if retrieve_fail_streak["n"] >= 3:
@@ -482,9 +479,10 @@ def get_agent(
                     "You MUST call submit_final_result now with your best current answer; "
                     "do not call any other tool."
                 )
-                # H16: hard-enforce the deadline — with <=2 turns left, mask every tool
-                # except submit_final_result so a looping model is forced to submit
-                # instead of ending on MaxTurnsExceeded with an empty answer.
+                # H16: hard-enforce the deadline — with <=2 turns left, only
+                # submit_final_result stays available (schema-side via _tool_filter,
+                # execution-side here), so a looping model is forced to submit instead
+                # of ending on MaxTurnsExceeded with an empty answer.
                 agent = agent_ref.get("agent")
                 if agent is not None:
                     for tname in list(agent._tools.keys()):
@@ -576,13 +574,40 @@ def get_agent(
         """
         return False
 
+    def _tool_filter(turn_number: int, max_turns: int, tool_defs: list) -> list:
+        """H12/H16/H17 dynamic tool masking.
+
+        The request schema is built from Agent._tool_defs, so masking must happen
+        here (TurnLimit.tool_filter), not by mutating Agent._tools.
+        """
+        def name_of(td) -> str:
+            return getattr(getattr(td, "body", None), "name", "") or getattr(td, "name", "")
+
+        # H16: last two turns -> only submit_final_result remains.
+        if max_turns and turn_number >= max_turns - 2:
+            return [td for td in tool_defs if name_of(td) == "submit_final_result"]
+        out = []
+        for td in tool_defs:
+            n = name_of(td)
+            # H12: no documents in storage yet -> retrieve_information can only fail.
+            if n == "retrieve_information" and not storage_keys:
+                continue
+            # H17: per-tool call cap.
+            if n in TOOL_CALL_CAPS and tool_call_totals.get(n, 0) >= TOOL_CALL_CAPS[n]:
+                continue
+            out.append(td)
+        return out
+
     agent = Agent(
         llm=llm,
         tools=selected_tools,
         name="finance",
         log_dir=log_dir or Path("logs"),
         config=AgentConfig(
-            turn_limit=TurnLimit(max_turns=parameters.max_turns) if parameters.max_turns else None,
+            turn_limit=TurnLimit(
+                max_turns=parameters.max_turns,
+                tool_filter=_tool_filter,
+            ) if parameters.max_turns else None,
             time_limit=TimeLimit(max_seconds=parameters.max_time_seconds),
         ),
         hooks=AgentHooks(
