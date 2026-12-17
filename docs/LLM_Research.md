@@ -131,6 +131,29 @@ LM Studio findings (2026-12-16, Windows native, RTX Spark N1X 31 GB):
   borderline — at 15 turns/64K context KV grows and par 3/4 risk OOM mid-run.
 
 
+## 6b. G1-W log analysis — tool-call behavior (2026-12-16)
+
+Aggregated over the final G1-W answers (27 questions, logs/g1w-v1 + logs/g1w-v1-rerun,
+361 turns / 223 tool calls):
+
+- **Turns are dominated by text-only responses**: 238/361 turns (66%) produced no tool
+  call, each followed by a "no tool call" nudge. Avg 13.4 turns/question vs the 15
+  cap — nearly every question hit MaxTurnsExceeded and needed the determine_answer
+  fallback. The nemo-12b chat model strongly prefers writing prose over calling tools.
+- **Tool mix**: parse_html_page 59, web_search 48, price_history 39, edgar_search 38,
+  retrieve_information 36, submit_final_result 3 — **calculator was never called**.
+- **36% of tool calls fail** (81/223). Breakdown: parse_html_page 46 fails (403/404 on
+  hallucinated sec.gov/Archives URLs, unreachable hosts like sec.reportedge.com /
+  last10k.com / financials.* , timeouts, utf-8 decode errors), retrieve_information 30
+  fails ("key not found in data storage" / prompt without keys — the model invents keys
+  instead of using ones from prior parse_html_page calls), edgar_search 4 (efts 500s),
+  price_history 1.
+- Implication for G3: training data should teach (a) call a tool every turn instead of
+  narrating, (b) use only URLs/keys returned by earlier tool outputs (no hallucinated
+  SEC archive paths), (c) retrieve_information only with keys actually stored, and
+  (d) actually call submit_final_result before the turn cap. Also consider a harness
+  guard: reject parse_html_page URLs not seen in edgar_search results.
+
 ## 7. Runbook
 WSL/Ollama (legacy G1 runtime):
 cd /mnt/d/src/finance-agent-v2 (WSL Ubuntu)
