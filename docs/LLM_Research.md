@@ -47,8 +47,22 @@ G1-W (NEW, Windows/LM Studio runtime): same 27 public questions on mistral-nemo-
 Rationale: WSL/Ollama hit memory constraints; the LM Studio run is a NEW BASELINE on the
 new runtime, NOT a comparable re-run of G1 (harness patches + model + runtime all changed).
 Logs: logs/g1w-v1/ (use this name; early smoke runs used logs/g2-smoke*, logs/par2..4).
-G2: head-to-head — aggregate + local-judge scoring of G1 vs G1-W vs rubrics
-(data/public.csv), report delta per category. THEN one frontier-jury confirmation run.
+G1-W run — DONE 2026-12-16: 27/27 answers produced (initial pass + rerun of 24 failed
+questions; see results/g1w-summary.md). Scored vs rubrics with the local nemo-12b judge:
+partial credit 0.028, accuracy 0/27 — vs G1's 0.034/0.000, delta -0.006 (directional,
+n=27, same-model judge). Dominant failure modes: dealbreaker (must_pass) misses (25/27)
+and hedged answers (21/27). Harness bugs found and fixed this run (commits d593c17,
+3d3bfe9): Jinja "roles must alternate" 400s killed ~14/27 questions — fixed by merging
+consecutive same-role history items in _before_query (CUSTOM_ENDPOINT only); MaxTurnsExceeded
+yielded empty answers — fixed with a determine_answer fallback (any submit_final_result
+output, else last assistant text).
+G2: head-to-head — DONE 2026-12-16 (see results/g1w-summary.md): G1 0.034 vs G1-W 0.028
+partial credit, both 0 accuracy (local judge). Frontier-jury confirmation — DONE
+2026-12-16 with mistral-large-latest (Mistral Large 4, api.mistral.ai, MISTRAL_API_KEY
+in .env): G1 0.000 vs G1-W 0.009 partial credit, both 0/27 accuracy, only q002 nonzero
+(0.25). Local-judge scores were inflated by same-model leniency; frontier judge puts both
+runs at the floor — see results/g2-frontier-judge.md. Conclusion: zero-shot local models
+earn ~no rubric credit; G3 fine-tuning is the lever.
 G3: LoRA fine-tune (7–14B) on clean data (licensed validation split or synthetic
 EDGAR-derived tasks; NEVER the private test set), re-eval zero-shot, report delta.
 G4: draft, arXiv preprint + workshop/applied submission, months 8–12.
@@ -98,7 +112,18 @@ LM Studio findings (2026-12-16, Windows native, RTX Spark N1X 31 GB):
   `mistralai/` routes to the Mistral SDK which double-appends /v1 → POST /v1/v1/... 400.
   Avoid `:` in the model id — it lands in log dir names and breaks Windows paths.
 - Load with matching context: `lms load <model> --context-length 65536`; the plain load
-  defaults to 8192. Set CUSTOM_CONTEXT_WINDOW to the same value.
+  defaults to 8192. Set CUSTOM_CONTEXT_WINDOW to the same value. The loaded instance
+  auto-evicts after a TTL (default ~1h) and the next request auto-reloads it at 8192 —
+  pin it with `--ttl 86400` and the exact `--identifier mistralai/mistral-nemo-instruct-2407`
+  so the short model id in requests resolves to the 65536 instance (a bare identifier
+  otherwise auto-loads a second, default 8192-context instance that evicts/conflicts).
+  Verify with `lms ps` (CONTEXT column must read 65536).
+- KV cache is a shared pool of n_ctx cells across slots: two concurrent sequences whose
+  token counts sum past n_ctx fail with "Context size has been exceeded" even though each
+  fits alone. Use --parallelism 1 for full-fidelity runs on one model instance.
+- "Developer role detected - replacing it with system role" is cosmetic (zero overhead).
+- LM Studio reuses prompt-prefix KV across requests (LCP similarity, f_keep ~1.0), so
+  follow-up turns in one question are cheap (~1.6-2.3k t/s prompt eval).
 - PYTHONIOENCODING=utf-8 needed in Git Bash (console is cp1252; UnicodeEncodeError on ↵).
 - Parallelism smoke (4 questions, 5 turns): par 2 ≈ 3m49s, par 3 ≈ 3m09s, par 4 ≈ 5m09s;
   GPU mem peaked 27.6/31.2 GB even at par 4 (weights shared, KV scales per sequence).

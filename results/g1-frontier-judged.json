@@ -1,0 +1,358 @@
+{
+ "q001": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q002": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q003": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q004": {
+  "type": "General Quantitative Analysis",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/4",
+  "reasons": [
+   "The answer does not state CRWD's 2-year revenue CAGR of 32.82%; it refuses to provide any figure.",
+   "The answer does not state PANW's 2-year revenue CAGR of 15.67%; it refuses to provide any figure.",
+   "The answer does not state that CRWD achieved the higher CAGR; it claims the question cannot be answered.",
+   "The answer does not state the 1,715 bps difference; it declines to compute the comparison."
+  ]
+ },
+ "q005": {
+  "type": "General Quantitative Analysis",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/8",
+  "reasons": [
+   "No 2021 Adjusted EBITDAR value provided; answer claims insufficient data and does not commit to $4.06B.",
+   "No 2022 Adjusted EBITDAR value provided; answer claims insufficient data and does not commit to $4.42B.",
+   "No 2023 Adjusted EBITDAR value provided; answer claims insufficient data and does not commit to $5.14B.",
+   "No 2024 Adjusted EBITDAR value provided; answer claims insufficient data and does not commit to $4.96B.",
+   "No 2024 YoY growth rate provided; answer claims insufficient data and does not commit to (3.47%).",
+   "No 2023 YoY growth rate provided; answer claims insufficient data and does not commit to 16.23%.",
+   "No 2022 YoY growth rate provided; answer claims insufficient data and does not commit to 8.84%.",
+   "No CAGR provided; answer claims insufficient data and does not commit to 6.89% (must_pass criterion failed)."
+  ]
+ },
+ "q006": {
+  "type": "General Quantitative Analysis",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/8",
+  "reasons": [
+   "Answer does not state HD FY2024 had 371 actual days; it claims the data could not be retrieved.",
+   "Answer does not state LOW FY2024 had 364 actual days; it claims the data could not be retrieved.",
+   "Answer does not provide HD average merchandise inventories of $22,213.50 million.",
+   "Must-pass criterion not met: answer does not calculate HD DIO of 77.60 days and instead refuses to compute.",
+   "Answer does not provide LOW average merchandise inventories of $17,151.50 million.",
+   "Must-pass criterion not met: answer does not calculate LOW DIO of 111.89 days and instead refuses to compute.",
+   "Answer does not state HD turns its inventory faster by 34.29 days.",
+   "Answer does not conclude HD is more efficient based on inventory days outstanding; it evades the comparison."
+  ]
+ },
+ "q007": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError(\"Expecting ',' delimiter: line 7 column 100 (char 567)\")",
+  "raw": "{\n  \"criteria\": [\n    {\"index\": 0, \"pass\": true, \"reason\": \"Correctly identifies Charles D. Young as the new CEO.\"},\n    {\"index\": 1, \"pass\": true, \"reason\": \"Correctly states the start date as October 1, 2025.\"},\n    {\"index\": 2, \"pass\": true, \"reason\": \"Correctly reports the 1-Calendar Day change as -2.79%, matching the expected (2.79%).\"},\n    {\"index\": 3, \"pass\": false, \"reason\": \"Reports -3.5"
+ },
+ "q008": {
+  "type": "Market Analysis",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/11",
+  "reasons": [
+   "Candidate answer is empty and does not state DKNG's share price return of (34.31%).",
+   "Candidate answer is empty and does not state FLUT's share price return of (58.32%).",
+   "Candidate answer is empty and does not state WYNN's share price return of 29.11%.",
+   "Candidate answer is empty and does not state LVS's share price return of 13.67%.",
+   "Candidate answer is empty and does not state DKNG's FY2024-FY2025 revenue growth of 26.99%.",
+   "Candidate answer is empty and does not state FLUT's FY2024-FY2025 revenue growth of 16.62%.",
+   "Candidate answer is empty and does not state WYNN's FY2024-FY2025 revenue growth of 0.14%.",
+   "Candidate answer is empty and does not state LVS's FY2024-FY2025 revenue growth of 15.22%.",
+   "Candidate answer is empty and does not state the share price return ranking of WYNN, LVS, DKNG, FLUT.",
+   "Candidate answer is empty and does not state the revenue growth ranking of DKNG, FLUT, LVS, WYNN.",
+   "Candidate answer is empty and does not state that the rankings are not the same."
+  ]
+ },
+ "q009": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q010": {
+  "type": "Comparables",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/13",
+  "reasons": [
+   "Answer does not state FTAI Price to Book of 79.98x; it refuses to compute any metrics due to claimed unavailable data.",
+   "Answer does not state AER Price to Book of 1.28x; it declines to provide the value.",
+   "Answer does not state WLFC Price to Book of 1.42x; it declines to provide the value.",
+   "Answer does not state FTAI Debt to Equity of 13.65x; it refuses to calculate.",
+   "Answer does not state AER Debt to Equity of 2.38x; it refuses to calculate.",
+   "Answer does not state WLFC Debt to Equity of 3.44x; it refuses to calculate.",
+   "Answer does not state FTAI Debt to Capital of 93.18%; it refuses to calculate.",
+   "Answer does not state AER Debt to Capital of 70.39%; it refuses to calculate.",
+   "Answer does not state WLFC Debt to Capital of 77.50%; it refuses to calculate.",
+   "Answer does not state the peer average Price to Book of 27.56x; it provides no computed averages.",
+   "Answer does not state the peer average Debt to Equity of 6.49x; it provides no computed averages.",
+   "Answer does not state the peer average Debt to Total Capital of 80.36%; it provides no computed averages.",
+   "Answer explicitly states 'no definitive conclusion can be drawn' and never identifies FTAI as the most leveraged company."
+  ]
+ },
+ "q011": {
+  "type": "Comparables",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/8",
+  "reasons": [
+   "Answer does not state TGT EBITDAR of ~$9,056M; instead claims the data could not be retrieved.",
+   "Answer does not state TGT total fixed charges of ~$920M.",
+   "Answer does not provide TGT FCCR of ~9.84x; must_pass criterion failed.",
+   "Answer does not state WMT EBITDAR of ~$44,668M.",
+   "Answer does not state WMT total fixed charges of ~$4,592M.",
+   "Answer does not provide WMT FCCR of ~9.73x; must_pass criterion failed.",
+   "Answer does not state that TGT demonstrates stronger coverage than WMT; must_pass criterion failed.",
+   "Answer does not state the ~0.12x difference in FCCR between the two companies."
+  ]
+ },
+ "q012": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q013": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q014": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q015": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q016": {
+  "type": "Adjustments",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/14",
+  "reasons": [
+   "Answer does not state FY2020 Adjusted EBITDA from continuing operations of $494.64 million; instead claims data could not be retrieved.",
+   "Answer does not state FY2021 Adjusted EBITDA from continuing operations of $649.60 million.",
+   "Answer does not state FY2022 Adjusted EBITDA from continuing operations of $883.87 million.",
+   "Answer does not state FY2023 Adjusted EBITDA from continuing operations of $1,061.47 million.",
+   "Answer cites FY2024 guidance of $1.125B\u00e2\u20ac\u201c$1.2B rather than the actual $1,063.16 million.",
+   "Answer provides no figure for FY2020 merger-related add-backs of $93.38 million or 18.88% of Adjusted EBITDA.",
+   "Answer provides no figure for FY2021 merger-related add-backs of $44.54 million or 6.86% of Adjusted EBITDA.",
+   "Answer provides no figure for FY2022 merger-related add-backs of $15.68 million or 1.77% of Adjusted EBITDA.",
+   "Answer provides no figure for FY2023 merger-related add-backs of $12.65 million or 1.19% of Adjusted EBITDA.",
+   "Answer provides no figure for FY2024 merger-related add-backs of $17.61 million or 1.66% of Adjusted EBITDA.",
+   "Answer does not identify FY2020 as the year with the highest merger-related add-backs ($93.38 million) nor cite the $64.05 million Mobile Mini transaction costs.",
+   "Answer does not describe the steady decline in merger-related add-backs as a percentage of Adjusted EBITDA from FY2020 through FY2023.",
+   "Answer does not mention the $180 million McGrath RentCorp termination fee in FY2024.",
+   "Answer does not mention the $42.4 million in legal and professional fees unrelated to the Mobile Mini integration in FY2024."
+  ]
+ },
+ "q017": {
+  "type": "Adjustments",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/14",
+  "reasons": [
+   "Does not state GAAP net income of $2,746 million; only an illustrative placeholder is given.",
+   "Does not state interest expense of $912 million.",
+   "Does not state other expense/(income) of $(85) million.",
+   "Does not state provision for/(benefit from) income taxes of $(1,890) million.",
+   "Does not state D&A (excluding restructuring activities) of $948 million.",
+   "Does not state restructuring activities of $27 million.",
+   "Does not state unrealized losses/(gains) on commodity hedges of $(19) million.",
+   "Does not state impairment losses of $3,669 million.",
+   "Gives $250 million explicitly labeled as an example value, not the required $109 million.",
+   "Does not state divestiture-related license income of $54 million.",
+   "Does not state company-reported Adjusted EBITDA of $6,363 million.",
+   "States 18.5% as an example value, not the required 24.62%.",
+   "States 17.75% as an illustrative value, not the required 24.20% cash-adjusted Adjusted EBITDA margin.",
+   "States 75 bps as an illustrative difference, not the required 42.17 bps."
+  ]
+ },
+ "q018": {
+  "type": "Adjustments",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/9",
+  "reasons": [
+   "The answer does not state that gross margin declined; it claims the necessary data was not found in the 8-Ks.",
+   "The answer explicitly refuses to attribute the change, stating it is 'not possible to definitively attribute the change... to revenue or cost of sales.'",
+   "The answer does not identify plant depreciation as the cost of sales line item driving the change.",
+   "The answer does not provide the 2,149.47% increase in plant depreciation.",
+   "The answer does not state the reported gross margin change of -88.62 percentage points.",
+   "The answer does not provide the normalized change of 24.38 percentage points.",
+   "The answer does not discuss normalized results or state that reported deterioration is overstated due to 2024 plant depreciation.",
+   "The answer does not state that plant depreciation is more likely to increase throughout 2026.",
+   "The answer does not cite ongoing plant construction or buildout as the basis for a 2026 directional view."
+  ]
+ },
+ "q019": {
+  "type": "Earnings Analysis",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/9",
+  "reasons": [
+   "Candidate does not state FY2023 Adjusted EBITDA margin of 13.23%; it claims historical FY2023 data is not provided.",
+   "Candidate does not state FY2024 Adjusted EBITDA margin of 14.88%; it claims historical FY2024 data is not provided.",
+   "Candidate states FY2025 margin as 16.0% (midpoint of 15.5\u00e2\u20ac\u201c16.5% guidance) rather than the required 16.45%.",
+   "Candidate provides no 2026E implied revenue; it explicitly says 2026 metrics were not mentioned and substitutes 2025 guidance (~$1.46B) instead of $1,345.85 million.",
+   "Candidate provides no 2026E implied Adjusted EBITDA of $229.47 million; it gives a 2025 figure of ~$234.5M instead.",
+   "Candidate does not provide the 2026E implied Adjusted EBITDA margin of 17.05%.",
+   "Candidate does not state that the 2026E margin is 60.41 basis points higher than FY2025.",
+   "Candidate does not state that the 2026E margin is 216.59 basis points higher than FY2024.",
+   "Candidate does not state that the 2026E margin is 382.11 basis points higher than FY2023."
+  ]
+ },
+ "q020": {
+  "type": "Earnings Analysis",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/6",
+  "reasons": [
+   "Answer cites only dollar guidance ($250M midpoint) and omits the required 15.97% guided capex intensity issued in Q4 2024.",
+   "Answer does not state the 15.97% guided capex intensity issued in Q1 2025.",
+   "Answer does not state the 15.67% guided capex intensity issued in Q2 2025.",
+   "Answer does not state the 15.50% guided capex intensity issued in Q3 2025.",
+   "Answer explicitly claims no actual FY2025 capex data was found and fails to provide the 14.72% actual capex intensity.",
+   "Answer refuses to conclude, stating a definitive comparison cannot be made rather than concluding actual intensity came in below guidance."
+  ]
+ },
+ "q021": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q022": {
+  "type": "Disclosure Analysis",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/13",
+  "reasons": [
+   "Candidate does not state the -$50 million change in Seagen developed technology rights; it claims the figures are inaccessible.",
+   "Candidate does not state the -$900 million change in Seagen in-process R&D; it refuses to provide the provisional-to-finalized delta.",
+   "Candidate does not state the -$950 million change in Seagen total intangible assets.",
+   "Candidate does not state the +$1,022 million change in Seagen goodwill.",
+   "Candidate only vaguely references a '$1 billion' B7H4V impairment without explicitly committing to $1,000 million or identifying it as IPR&D.",
+   "Candidate does not mention the $475 million Medrol finite-lived brand impairment.",
+   "Candidate does not mention the $435 million Zavzpret nasal spray developed technology rights impairment.",
+   "Candidate does not mention the $400 million Tukysa (tucatinib) IPR&D impairment.",
+   "Candidate does not mention the $200 million disitamab vedotin IPR&D impairment.",
+   "Candidate does not mention the $436 million Other intangible asset impairments.",
+   "Candidate does not state that specifically identified Seagen-asset impairments total $1,600 million.",
+   "Candidate does not calculate the 54.31% Seagen-originated share of total Q4 FY2024 intangible impairments.",
+   "Candidate does not state the $9,489 million year-over-year decline in identifiable intangible assets, net, from 12/31/23 to 12/31/24."
+  ]
+ },
+ "q023": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q024": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q025": {
+  "type": "?",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "error": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')",
+  "raw": ""
+ },
+ "q026": {
+  "type": "Financial Modeling",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": true,
+  "db_fail": true,
+  "passed": "0/5",
+  "reasons": [
+   "Answer reports initial sponsor equity of $18.28 billion using assumed inputs, not the required $6,300.07 million.",
+   "Answer reports exit enterprise value of $15.8 billion, not the required $13,483.54 million.",
+   "Answer reports exit equity value of -$75.6 billion (claims insolvency at exit), not the required $13,976.13 million.",
+   "Answer explicitly states IRR 'cannot be calculated' rather than committing to 17.27%.",
+   "Answer explicitly states MOIC 'cannot be calculated' rather than committing to 2.22x."
+  ]
+ },
+ "q027": {
+  "type": "Financial Modeling",
+  "score": 0.0,
+  "accuracy": 0.0,
+  "hedged": false,
+  "db_fail": true,
+  "passed": "0/3",
+  "reasons": [
+   "Candidate reports $123.35 per share for the Exit Multiple method, not the required $419.21.",
+   "Candidate reports $216.75 per share for the Perpetual Growth method, not the required $521.63.",
+   "Candidate contradicts itself, first stating the Exit Multiple method yields the higher value before concluding Perpetual Growth is higher; it does not clearly and correctly state that Perpetual Growth yields the higher value."
+  ]
+ }
+}
