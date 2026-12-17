@@ -185,6 +185,38 @@ Implemented (commits after 0fad539):
 Not implemented: forcing `tool_choice` on the last turn (model_library has no
 tool_choice support); the determine_answer fallback already recovers those answers.
 
+## 6e. G3 fine-tuning setup (Windows-side, RTX Spark N1X, 2026-12-16/17)
+
+Decision: train on the Windows side directly (WSL has no pip/ensurepip and sudo
+needs a password); WSL is no longer used for G3.
+
+- Training venv: `.venv-train` (CPython 3.12.16 via py launcher). torch 2.11.0+cu128
+  has win-arm64 CUDA wheels — `torch.cuda.is_available()` True on the RTX Spark N1X
+  (6144-core Blackwell). transformers 5.27.1, trl 1.20.0, peft 0.22.0, torchao 0.18.0.
+- bitsandbytes has no win-arm64 build and torchao int4 needs `mslk` (dummy 0.0.0 wheel
+  on PyPI), so the base is quantized **int8 weight-only groupwise (PerGroup(128)) via
+  torchao** — 12B base ≈ 12 GB; smoke test with LoRA r=32 (114M trainable, 0.92%)
+  + 2048-token forward peaked at 16.9 GB CUDA. Headroom for 8192-token training seqs.
+- Base weights: `hf download mistralai/Mistral-Nemo-Instruct-2407` → `hf-cache/nemo-2407-instruct`
+  (Apache-2.0). Tokenizer loaded with `fix_mistral_regex=True`.
+- GGUF export: prebuilt llama.cpp binaries DO ship win-cuda-arm64 zips
+  (`llama-b13399-bin-win-cuda-13.5-arm64.zip`, incl. llama-quantize.exe); convert script
+  is now a package (`convert_hf_to_gguf.py` + `conversion/`) pulled from the b13399
+  source tarball → `g3/convert_hf_to_gguf.py`, `g3/conversion/`, `g3/llama-bin/`.
+- Training data (NEVER the private test set): synthetic EDGAR-grounded questions over
+  49 tickers disjoint from the 27 public questions (g3/tickers.txt, g3/gen_questions.py,
+  2 batches × 41 questions). Teacher = `mistral-large-latest` via the harness itself
+  (CUSTOM_ENDPOINT=https://api.mistral.ai/v1, CUSTOM_API_KEY=$MISTRAL_API_KEY,
+  CUSTOM_CONTEXT_WINDOW=131072, `--model openai/mistral-large-latest`; the provider
+  prefix is required — get_raw_model splits on "/"). Trajectories logged under
+  logs/g3-teacher{,-b2}; g3/logs_to_sft.py keeps only clean ones (tool call every
+  turn, no nudge text, no error tool results, submit_final_result called).
+- SFT format: HF chat template with tools (`tokenizer.apply_chat_template(messages,
+  tools=...)` renders `[AVAILABLE_TOOLS]...[/AVAILABLE_TOOLS]` + `[TOOL_RESULTS]...` —
+  matches what LM Studio renders at serving time).
+- g3/ scripts: gen_questions.py, logs_to_sft.py, train_lora.py, smoke_train.py,
+  judge_frontier.py (frontier jury, same rule as G2).
+
 ## 7. Runbook
 WSL/Ollama (legacy G1 runtime):
 cd /mnt/d/src/finance-agent-v2 (WSL Ubuntu)

@@ -9,3 +9,11 @@ __pycache__/
 data/
 .DS_STORE
 cache/
+.venv-train/
+hf-cache/
+g3/llama-bin/
+g3/conversion/
+g3/lora-out/
+g3/merged-bf16/
+g3/sft-trainer-out/
+g3/*.jsonl

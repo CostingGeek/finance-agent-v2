@@ -1,0 +1,41 @@
+For NYSE: HON, using the last two 10-K filings, compute the two-year revenue CAGR and the change in operating margin in basis points. Use the calculator tool and cite the filings.
+For NYSE: NKE, from the latest 10-K, report stock-based compensation expense and diluted shares outstanding for the most recent fiscal year, and use the calculator to compute SBC as a percentage of revenue.
+For NASDAQ: QCOM, using the last two 10-K filings, compute the two-year revenue CAGR and the change in operating margin in basis points. Use the calculator tool and cite the filings.
+For NYSE: PEP, using the segment information in the latest 10-K, report revenue and operating income by segment for the most recent fiscal year. Which segment has the highest operating margin? Use the calculator.
+For NYSE: COP, find the most recent 8-K earnings release on EDGAR and report the revenue and EPS guidance for the next quarter and full year, if provided, and the comparable prior-year figures.
+For NYSE: DIS, using the last two 10-K filings, compute the two-year revenue CAGR and the change in operating margin in basis points. Use the calculator tool and cite the filings.
+For NYSE: V, list the main categories of risk factors disclosed in the latest 10-K risk factors section. Quote the specific risk factor heading that discusses competition.
+For NYSE: OXY, using the segment information in the latest 10-K, report revenue and operating income by segment for the most recent fiscal year. Which segment has the highest operating margin? Use the calculator.
+For NASDAQ: CSCO, using the last two 10-K filings, compute the two-year revenue CAGR and the change in operating margin in basis points. Use the calculator tool and cite the filings.
+For NYSE: HCA, what risks does management associate with [supply chain / regulation / cybersecurity / macroeconomic conditions] in the latest 10-K? Quote the relevant disclosure.
+For NYSE: KO, using the last two 10-K filings, compute the two-year revenue CAGR and the change in operating margin in basis points. Use the calculator tool and cite the filings.
+For NYSE: IBM, find the most recent 8-K earnings release on EDGAR and report the revenue and EPS guidance for the next quarter and full year, if provided, and the comparable prior-year figures.
+For NASDAQ: ADI, using the most recent 10-K on EDGAR, report total revenue, operating income, and net income for the last two fiscal years. Then use the calculator tool to compute YoY revenue growth and operating margin for both years.
+For NASDAQ: MU, what risks does management associate with [supply chain / regulation / cybersecurity / macroeconomic conditions] in the latest 10-K? Quote the relevant disclosure.
+For NASDAQ: COST, what risks does management associate with [supply chain / regulation / cybersecurity / macroeconomic conditions] in the latest 10-K? Quote the relevant disclosure.
+For NASDAQ: MSFT, who does management name as principal competitors in the Business section of the latest 10-K? Summarize the competitive factors they emphasize.
+For NYSE: UNH, what risks does management associate with [supply chain / regulation / cybersecurity / macroeconomic conditions] in the latest 10-K? Quote the relevant disclosure.
+For NYSE: DVN, using the segment information in the latest 10-K, report revenue and operating income by segment for the most recent fiscal year. Which segment has the highest operating margin? Use the calculator.
+For NYSE: SCHW, using the segment information in the latest 10-K, report revenue and operating income by segment for the most recent fiscal year. Which segment has the highest operating margin? Use the calculator.
+For NYSE: AXP, using the most recent 10-K on EDGAR, report total revenue, operating income, and net income for the last two fiscal years. Then use the calculator tool to compute YoY revenue growth and operating margin for both years.
+For NYSE: BA, who does management name as principal competitors in the Business section of the latest 10-K? Summarize the competitive factors they emphasize.
+For NASDAQ: AVGO, find the most recent 10-Q and report total assets, total liabilities, and current assets and liabilities. Use the calculator to compute the current ratio and working capital.
+For NASDAQ: ORCL, what risks does management associate with [supply chain / regulation / cybersecurity / macroeconomic conditions] in the latest 10-K? Quote the relevant disclosure.
+For NASDAQ: ADBE, using the last two 10-K filings, compute the two-year revenue CAGR and the change in operating margin in basis points. Use the calculator tool and cite the filings.
+For NASDAQ: AAPL, list the main categories of risk factors disclosed in the latest 10-K risk factors section. Quote the specific risk factor heading that discusses competition.
+For NASDAQ: TXN, find the most recent 8-K earnings release on EDGAR and report the revenue and EPS guidance for the next quarter and full year, if provided, and the comparable prior-year figures.
+For NASDAQ: AMD, summarize the MD&A revenue discussion in the latest 10-K: which product, segment, or geography drove the largest change in revenue year over year, and by roughly how much?
+For NYSE: GE, using the last two 10-K filings, compute the two-year revenue CAGR and the change in operating margin in basis points. Use the calculator tool and cite the filings.
+For NYSE: CAT, find the most recent 8-K earnings release on EDGAR and report the revenue and EPS guidance for the next quarter and full year, if provided, and the comparable prior-year figures.
+For NYSE: UPS, summarize the MD&A revenue discussion in the latest 10-K: which product, segment, or geography drove the largest change in revenue year over year, and by roughly how much?
+For NYSE: GS, using the last two 10-K filings, compute the two-year revenue CAGR and the change in operating margin in basis points. Use the calculator tool and cite the filings.
+For NASDAQ: AMAT, who does management name as principal competitors in the Business section of the latest 10-K? Summarize the competitive factors they emphasize.
+For NASDAQ: LRCX, list the main categories of risk factors disclosed in the latest 10-K risk factors section. Quote the specific risk factor heading that discusses competition.
+For NYSE: PG and NYSE: BLK, using the latest 10-K of each, compute the debt-to-equity ratio for both and state which is more leveraged. Use the calculator.
+For NYSE: JNJ and NYSE: MS, compare inventory turnover (cost of goods sold / average inventory) for the most recent fiscal year using each 10-K. Which company turns inventory faster? Use the calculator.
+For NASDAQ: META and NYSE: MA, using each company's most recent 10-K, compute return on equity (net income / shareholders' equity) for the most recent fiscal year for both. Which is higher, and by how much? Use the calculator.
+For NYSE: JPM and NASDAQ: NVDA, compare inventory turnover (cost of goods sold / average inventory) for the most recent fiscal year using each 10-K. Which company turns inventory faster? Use the calculator.
+For NASDAQ: NFLX and NYSE: XOM, using the latest 10-K of each, compute the debt-to-equity ratio for both and state which is more leveraged. Use the calculator.
+For NASDAQ: KLAC and NASDAQ: GOOGL, which company disclosed more detail in the competition section of its latest 10-K, and which competitors does each name? Base your answer on the filings.
+For NYSE: CVX and NYSE: BAC, using each company's most recent 10-K, compute return on equity (net income / shareholders' equity) for the most recent fiscal year for both. Which is higher, and by how much? Use the calculator.
+For NYSE: MCD and NASDAQ: TSLA, using each company's most recent 10-K, compute return on equity (net income / shareholders' equity) for the most recent fiscal year for both. Which is higher, and by how much? Use the calculator.

@@ -1,0 +1,41 @@
+For NASDAQ: NFLX, from the latest 10-K report cash and cash equivalents, total debt, and cash flow from operations for the most recent fiscal year. Use the calculator to compute net debt and the operating cash flow margin.
+For NYSE: AXP, using the most recent 10-K on EDGAR, report total revenue, operating income, and net income for the last two fiscal years. Then use the calculator tool to compute YoY revenue growth and operating margin for both years.
+For NASDAQ: AMAT, who does management name as principal competitors in the Business section of the latest 10-K? Summarize the competitive factors they emphasize.
+For NYSE: UNH, summarize the MD&A revenue discussion in the latest 10-K: which product, segment, or geography drove the largest change in revenue year over year, and by roughly how much?
+For NYSE: NKE, find the most recent 10-Q and report total assets, total liabilities, and current assets and liabilities. Use the calculator to compute the current ratio and working capital.
+For NASDAQ: ADI, from the latest 10-K, report stock-based compensation expense and diluted shares outstanding for the most recent fiscal year, and use the calculator to compute SBC as a percentage of revenue.
+For NYSE: SCHW, using the segment information in the latest 10-K, report revenue and operating income by segment for the most recent fiscal year. Which segment has the highest operating margin? Use the calculator.
+For NASDAQ: MSFT, what risks does management associate with [supply chain / regulation / cybersecurity / macroeconomic conditions] in the latest 10-K? Quote the relevant disclosure.
+For NYSE: PG, find the latest 10-K income statement and compute gross margin, operating margin, and net margin for the most recent fiscal year using the calculator tool. Show the inputs you used.
+For NYSE: MA, what risks does management associate with [supply chain / regulation / cybersecurity / macroeconomic conditions] in the latest 10-K? Quote the relevant disclosure.
+For NYSE: BA, from the latest 10-K report cash and cash equivalents, total debt, and cash flow from operations for the most recent fiscal year. Use the calculator to compute net debt and the operating cash flow margin.
+For NASDAQ: TSLA, who does management name as principal competitors in the Business section of the latest 10-K? Summarize the competitive factors they emphasize.
+For NYSE: V, using the last two 10-K filings, compute the two-year revenue CAGR and the change in operating margin in basis points. Use the calculator tool and cite the filings.
+For NASDAQ: AMD, find the latest 10-K income statement and compute gross margin, operating margin, and net margin for the most recent fiscal year using the calculator tool. Show the inputs you used.
+For NYSE: GS, find the most recent 8-K earnings release on EDGAR and report the revenue and EPS guidance for the next quarter and full year, if provided, and the comparable prior-year figures.
+For NASDAQ: QCOM, what risks does management associate with [supply chain / regulation / cybersecurity / macroeconomic conditions] in the latest 10-K? Quote the relevant disclosure.
+For NYSE: KO, find the most recent 8-K earnings release on EDGAR and report the revenue and EPS guidance for the next quarter and full year, if provided, and the comparable prior-year figures.
+For NASDAQ: MU, list the main categories of risk factors disclosed in the latest 10-K risk factors section. Quote the specific risk factor heading that discusses competition.
+For NYSE: HCA, summarize the MD&A revenue discussion in the latest 10-K: which product, segment, or geography drove the largest change in revenue year over year, and by roughly how much?
+For NYSE: JNJ, find the most recent 10-Q and report total assets, total liabilities, and current assets and liabilities. Use the calculator to compute the current ratio and working capital.
+For NASDAQ: GOOGL, find the latest 10-K income statement and compute gross margin, operating margin, and net margin for the most recent fiscal year using the calculator tool. Show the inputs you used.
+For NASDAQ: ADBE, from the latest 10-K report cash and cash equivalents, total debt, and cash flow from operations for the most recent fiscal year. Use the calculator to compute net debt and the operating cash flow margin.
+For NYSE: CVX, find the latest 10-K income statement and compute gross margin, operating margin, and net margin for the most recent fiscal year using the calculator tool. Show the inputs you used.
+For NASDAQ: CSCO, find the most recent 8-K earnings release on EDGAR and report the revenue and EPS guidance for the next quarter and full year, if provided, and the comparable prior-year figures.
+For NYSE: IBM, using the segment information in the latest 10-K, report revenue and operating income by segment for the most recent fiscal year. Which segment has the highest operating margin? Use the calculator.
+For NYSE: CAT, using the most recent 10-K on EDGAR, report total revenue, operating income, and net income for the last two fiscal years. Then use the calculator tool to compute YoY revenue growth and operating margin for both years.
+For NYSE: JPM, using the most recent 10-K on EDGAR, report total revenue, operating income, and net income for the last two fiscal years. Then use the calculator tool to compute YoY revenue growth and operating margin for both years.
+For NYSE: COP, who does management name as principal competitors in the Business section of the latest 10-K? Summarize the competitive factors they emphasize.
+For NASDAQ: AAPL, using the segment information in the latest 10-K, report revenue and operating income by segment for the most recent fiscal year. Which segment has the highest operating margin? Use the calculator.
+For NYSE: GE, summarize the MD&A revenue discussion in the latest 10-K: which product, segment, or geography drove the largest change in revenue year over year, and by roughly how much?
+For NYSE: OXY, from the latest 10-K, report stock-based compensation expense and diluted shares outstanding for the most recent fiscal year, and use the calculator to compute SBC as a percentage of revenue.
+For NASDAQ: AVGO, summarize the MD&A revenue discussion in the latest 10-K: which product, segment, or geography drove the largest change in revenue year over year, and by roughly how much?
+For NYSE: BLK, using the most recent 10-K on EDGAR, report total revenue, operating income, and net income for the last two fiscal years. Then use the calculator tool to compute YoY revenue growth and operating margin for both years.
+For NASDAQ: META and NYSE: DIS, compare inventory turnover (cost of goods sold / average inventory) for the most recent fiscal year using each 10-K. Which company turns inventory faster? Use the calculator.
+For NASDAQ: ORCL and NASDAQ: KLAC, using each company's most recent 10-K, compute return on equity (net income / shareholders' equity) for the most recent fiscal year for both. Which is higher, and by how much? Use the calculator.
+For NYSE: XOM and NASDAQ: COST, using the latest 10-K of each, compute the debt-to-equity ratio for both and state which is more leveraged. Use the calculator.
+For NYSE: HON and NASDAQ: NVDA, using the latest 10-K of each, compute the debt-to-equity ratio for both and state which is more leveraged. Use the calculator.
+For NYSE: PEP and NYSE: BAC, using each company's most recent 10-K, compute return on equity (net income / shareholders' equity) for the most recent fiscal year for both. Which is higher, and by how much? Use the calculator.
+For NASDAQ: LRCX and NYSE: MCD, using the latest 10-K of each, compute the debt-to-equity ratio for both and state which is more leveraged. Use the calculator.
+For NYSE: MS and NYSE: UPS, using the latest 10-K of each, compute the debt-to-equity ratio for both and state which is more leveraged. Use the calculator.
+For NYSE: DVN and NASDAQ: TXN, using the latest 10-K of each, compute the debt-to-equity ratio for both and state which is more leveraged. Use the calculator.
