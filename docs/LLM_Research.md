@@ -171,6 +171,20 @@ Aggregated over the final G1-W answers (27 questions, logs/g1w-v1 + logs/g1w-v1-
 - Harness wall time for 27 questions: 87.6 min total, ~210 s/question avg; slowest q020
   658 s. Zero retry overhead.
 
+## 6d. Harness optimizations from the G1-W log review (2026-12-16)
+
+Implemented (commits after 0fad539):
+1. **Disk cache extended to parse_html_page and price_history** (previously only
+   web_search / edgar_search). The cache wrapper now also snapshots data-storage entries
+   the tool wrote into `state`, so a parse_html_page cache hit still makes the page
+   retrievable via retrieve_information. This is the "buffer API responses" lever: repeated
+   identical fetches across questions/retries are served from disk.
+2. **Tool-output cap in history** (MAX_TOOL_RESULT_CHARS = 40k): oversized tool results
+   are truncated with a marker before entering the prompt, cutting context bloat (the
+   pre-fix run sent an 86,984-token request) and prompt-eval time.
+Not implemented: forcing `tool_choice` on the last turn (model_library has no
+tool_choice support); the determine_answer fallback already recovers those answers.
+
 ## 7. Runbook
 WSL/Ollama (legacy G1 runtime):
 cd /mnt/d/src/finance-agent-v2 (WSL Ubuntu)

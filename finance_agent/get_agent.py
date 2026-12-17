@@ -38,6 +38,12 @@ CONTEXT_OVERFLOW_MARKERS = (
     "input length exceeds",
 )
 
+# Cap on tool-result characters kept in the conversation history. Huge tool outputs
+# (full search-result dumps, long CSVs) bloat the prompt and slow prompt eval; the
+# full text remains available via the disk tool cache / data storage. (Harness patch,
+# docs section 6.)
+MAX_TOOL_RESULT_CHARS = 40_000
+
 
 class Parameters(BaseModel):
     model_name: str
@@ -283,6 +289,17 @@ def get_agent(
         """
         _sanitize_local_tool_call_ids(history)
         history = _enforce_alternation(history)
+        for item in history:
+            if (
+                isinstance(item, ToolResult)
+                and isinstance(item.result, str)
+                and len(item.result) > MAX_TOOL_RESULT_CHARS
+            ):
+                item.result = (
+                    item.result[:MAX_TOOL_RESULT_CHARS]
+                    + f"\n\n[... truncated {len(item.result) - MAX_TOOL_RESULT_CHARS} chars; "
+                    "full output available in tool cache / data storage ...]"
+                )
         turn_counter["n"] += 1
         nudges: list[str] = []
         if parameters.max_turns:

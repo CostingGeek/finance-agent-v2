@@ -31,15 +31,18 @@ from .key_rotator import KeyRotator, get_rotator
 
 MAX_END_DATE = "2026-03-01"
 
-# Disk cache for read-only search tools (edgar_search, web_search). Repeated identical
-# queries — common when the agent retries or re-asks across questions — are served from
-# disk instead of hitting the API, which keeps tool latency down and avoids rate limits.
-# Set TOOL_CACHE_DIR=off to disable. (Harness patch, see docs/LLM_Research.md section 6.)
+# Disk cache for read-only tools (web_search, edgar_search, price_history, parse_html_page).
+# Repeated identical calls — common when the agent retries or re-asks across questions — are
+# served from disk instead of hitting the API, which keeps tool latency down and avoids rate
+# limits. The cache also snapshots any data-storage entries the tool wrote into `state`, so a
+# cache hit restores them (parse_html_page results must remain retrievable via
+# retrieve_information). Set TOOL_CACHE_DIR=off to disable. (Harness patch, see
+# docs/LLM_Research.md section 6.)
 TOOL_CACHE_DIR = os.environ.get("TOOL_CACHE_DIR", "cache")
 
 
 def _tool_disk_cache(tool_name: str) -> Callable:
-    """Cache a Tool.execute's ToolOutput on disk, keyed by the tool name + args."""
+    """Cache a Tool.execute's ToolOutput (+ state side effects) on disk, keyed by tool name + args."""
 
     def decorator(fn: Callable) -> Callable:
         @functools.wraps(fn)
@@ -53,16 +56,24 @@ def _tool_disk_cache(tool_name: str) -> Callable:
             if cache_file.exists():
                 try:
                     payload = json.loads(cache_file.read_text(encoding="utf-8"))
+                    state.update(payload.get("state") or {})
                     logger.info(f"{tool_name} cache hit ({key[:12]})")
-                    return ToolOutput(**payload)
+                    return ToolOutput(**payload["output"])
                 except Exception as e:
                     logger.warning(f"{tool_name} cache read failed, re-executing: {e}")
+            before = set(state)
             result = await fn(self, args, state, logger)
             if not result.error:  # only cache successful outputs
                 try:
                     cache_file.parent.mkdir(parents=True, exist_ok=True)
                     cache_file.write_text(
-                        json.dumps(result.model_dump(mode="json")), encoding="utf-8"
+                        json.dumps(
+                            {
+                                "output": result.model_dump(mode="json"),
+                                "state": {k: state[k] for k in set(state) - before},
+                            }
+                        ),
+                        encoding="utf-8",
                     )
                 except Exception as e:
                     logger.warning(f"{tool_name} cache write failed: {e}")
@@ -560,6 +571,7 @@ class ParseHtmlPage(Tool):
 
         return tool_result
 
+    @_tool_disk_cache("parse_html_page")
     async def execute(
         self, args: dict[str, Any], state: dict[str, Any], logger: logging.Logger
     ) -> ToolOutput:
@@ -714,6 +726,7 @@ class PriceHistory(Tool):
             f"Unsupported asset_class '{asset_class}'. Expected one of equity, etf, crypto, fx."
         )
 
+    @_tool_disk_cache("price_history")
     async def execute(
         self, args: dict[str, Any], state: dict[str, Any], logger: logging.Logger
     ) -> ToolOutput:
