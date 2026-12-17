@@ -263,6 +263,55 @@ Learnings / next levers for tomorrow:
   frontier model as the production agent (it generated the clean teacher data).
 - Judge note: `success=true`/answers present != correct; only frontier jury counts.
 
+## 6g. G3 improvement opportunities — research sweep (2026-12-17)
+
+Sources: logs/g3-eval + logs/g1w-v1 analysis, LM Studio server log 2026-12-16.3.log
+(g3-eval window), web research 2026-12-17. Ranked by expected impact / effort.
+
+### Evidence from our logs
+- G3-eval: 371 turns, 38% with tool call, 5/27 submits, 45 failed tool results (~19% of
+  ~235 calls): parse_html_page 404 on hallucinated sec.gov URLs (9), 403 rate-limit blocks
+  (16 across edgar_search/price_history/web_search/parse), retrieve_information
+  "must include at least one key" errors: 51 (model invents keys instead of using stored ones).
+- LM Studio: requests up to 133,575 tokens against a 65,536 ctx (client-side truncation only
+  engages after the first server 400), 58 prompt-cache evictions, tg median 25.4 t/s,
+  2 residual Jinja alternation 400s.
+
+### Harness opportunities (cheap, high value)
+1. **URL allowlist for parse_html_page**: reject URLs not seen in prior edgar_search /
+   web_search outputs (esp. sec.gov/Archives paths). Kills the 404 class entirely.
+2. **retrieve_information key guard**: when called without a stored key, return the list of
+   available keys + "use one of these" instead of a bare error (turns 51 failures into
+   recoveries). Optionally auto-append available keys.
+3. **Proactive context trimming**: truncate oldest tool results client-side before the first
+   server 400 (we send 133k-token requests; each rejected request wastes a full prefill).
+4. **SEC rate-limit hygiene**: descriptive User-Agent with contact email, <=8 req/s,
+   exponential backoff >=60 s on 403 (SEC blocks ~10 min on violation), rely on the disk
+   cache; same for the pricing API (price_history 403/404s).
+5. **Last-turn submit forcing**: on the final 2 turns append "You MUST call
+   submit_final_result now with your best answer" — only 5/27 submits happened; the rest
+   relied on the determine_answer fallback.
+6. **KV-cache quantization** (q8_0 / f8_e4m3) in LM Studio: shrinks KV per token, freeing memory
+   for a bigger context window or parallelism 2 at full fidelity.
+7. **Speculative decoding** with a small same-family draft model: 20-50% faster TG at ~1-2 GB
+   extra VRAM; our tg median is 25 t/s so this directly cuts the ~90 min eval wall time.
+8. **Error-feedback prompts in trajectories**: train on failure->recovery pairs (tool error ->
+   corrected call), not only clean paths.
+
+### Model/training opportunities
+9. **Scale + length of SFT data**: rejection-sampled teacher trajectories at 8192 tokens
+   (fits with the flash patch + checkpointing), >=150-500 clean trajectories (literature:
+   OpenHands released 67k; RFT beats small clean sets), 2-3 epochs. Our 44@4k/1-epoch was the
+   binding constraint, not the model.
+10. **LoRA hyperparameters**: r=64 with alpha=256 outperformed r=16-32 in 2026 tool-call
+    studies; target all linear modules; keep loss masked to assistant tokens incl. tool-call
+    tokens (audit TRL's "dropping fully masked examples" step to ensure tool calls are supervised).
+11. **Constrained/grammar decoding at serving** for tool-call JSON (llama.cpp grammars /
+    schema-guided): makes malformed tool calls impossible; schema alone doesn't stop
+    schema-valid-but-wrong args (hallucinated URLs), which is why #1/#2 matter too.
+12. **DPO/RL on judged reward** (frontier-judged scores as reward) instead of pure SFT —
+    behavior shifted (calculator 12x, 38% tool turns) but rubric credit stayed 0.
+
 ## 7. Runbook
 WSL/Ollama (legacy G1 runtime):
 cd /mnt/d/src/finance-agent-v2 (WSL Ubuntu)
