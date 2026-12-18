@@ -87,7 +87,15 @@ def load_base():
 
 
 def main():
+    # argv: [data_path] [epochs] [lora_r] [lora_alpha] [max_length]
     data_path = sys.argv[1] if len(sys.argv) > 1 else str(DATA)
+    epochs = int(sys.argv[2]) if len(sys.argv) > 2 else 3
+    lora_r = int(sys.argv[3]) if len(sys.argv) > 3 else 64
+    lora_alpha = int(sys.argv[4]) if len(sys.argv) > 4 else 256
+    max_length = int(sys.argv[5]) if len(sys.argv) > 5 else 8192
+    suffix = sys.argv[6] if len(sys.argv) > 6 else ""
+    lora_out = HERE / f"lora-out{suffix}"
+    merged_out = HERE / f"merged-bf16{suffix}"
     recs = [json.loads(l) for l in open(data_path, encoding="utf-8")]
     print(f"loaded {len(recs)} trajectories")
     # tools identical across records; keep the first
@@ -98,8 +106,8 @@ def main():
     print("base quantized; cuda mem:", torch.cuda.memory_allocated() / 1e9, "GB")
 
     lora = LoraConfig(
-        r=32,
-        lora_alpha=64,
+        r=lora_r,
+        lora_alpha=lora_alpha,
         lora_dropout=0.05,
         bias="none",
         task_type="CAUSAL_LM",
@@ -110,7 +118,7 @@ def main():
 
     cfg = SFTConfig(
         output_dir=str(HERE / "sft-trainer-out"),
-        num_train_epochs=1,
+        num_train_epochs=epochs,
         per_device_train_batch_size=1,
         gradient_accumulation_steps=8,
         learning_rate=1e-4,
@@ -119,7 +127,7 @@ def main():
         logging_steps=2,
         save_steps=500,
         bf16=True,
-        max_length=4096,
+        max_length=max_length,
         packing=False,
         dataset_num_proc=4,
         seed=17,
@@ -129,16 +137,16 @@ def main():
     )
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds, processing_class=tok)
     trainer.train()
-    model.save_pretrained(str(LORA_OUT))
-    tok.save_pretrained(str(LORA_OUT))
-    print("saved LoRA to", LORA_OUT)
+    model.save_pretrained(str(lora_out))
+    tok.save_pretrained(str(lora_out))
+    print("saved LoRA to", lora_out)
 
     # merge into a full bf16 model for GGUF export
     merged = model.merge_and_unload()
     merged = merged.to(torch.bfloat16)
-    merged.save_pretrained(str(MERGED_OUT), safe_serialization=True)
-    tok.save_pretrained(str(MERGED_OUT))
-    print("saved merged bf16 to", MERGED_OUT)
+    merged.save_pretrained(str(merged_out), safe_serialization=True)
+    tok.save_pretrained(str(merged_out))
+    print("saved merged bf16 to", merged_out)
 
 
 if __name__ == "__main__":

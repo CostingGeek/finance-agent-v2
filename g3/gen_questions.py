@@ -56,24 +56,27 @@ PAIR_TEMPLATES = [
 ]
 
 
-def main(n_single=33, n_pairs=8, seed=20261217):
+def main(n_single=33, n_pairs=8, seed=20261217, out_name="synthetic_questions.txt"):
     rng = random.Random(seed)
     tickers = [t.strip() for t in (HERE / "tickers.txt").read_text().split() if t.strip()]
     rng.shuffle(tickers)
     questions = []
-    for t in tickers[:n_single]:
+    for _ in range(n_single):
+        t = rng.choice(tickers)
         tmpl = rng.choice(TEMPLATES)
         q = tmpl.format(EX=EXCHANGE[t], T=t)
         questions.append(q)
-    for i in range(n_pairs):
-        t1, t2 = tickers[n_single + 2 * i], tickers[n_single + 2 * i + 1]
+    for _ in range(n_pairs):
+        t1, t2 = rng.sample(tickers, 2)
         tmpl = rng.choice(PAIR_TEMPLATES)
         q = tmpl.format(EX1=EXCHANGE[t1], T1=t1, EX2=EXCHANGE[t2], T2=t2)
         questions.append(q)
-    out = HERE / "synthetic_questions.txt"
+    out = HERE / out_name
     out.write_text("\n".join(questions) + "\n", encoding="utf-8")
     print(f"wrote {len(questions)} questions to {out}")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    args = [int(a) if a.isdigit() else a for a in sys.argv[1:]]
+    main(*args)
