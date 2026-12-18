@@ -349,3 +349,18 @@ separate q-fin endorser — avoid unless needed.
 - Never train on private test questions. Report error bars (27 public samples is
   directional). Local judge for iteration; one frontier-jury confirmation run at the end.
 - Never share API keys or credentials in chat; keys stay in .env.
+## 6h. Mistral open-weight releases as of 2026-12-17 — relevance screen
+
+- **Devstral-Small-2-24B-Instruct-2512** (mistralai, Apache 2.0, 256K ctx, 24B dense,
+  vision, SWE-bench Verified 68.0%): Mistral's agentic tool-use model. Q4_K_M GGUF
+  ~14 GB -> fits the 31 GB RTX Spark N1X; on LM Studio hub as
+  `mistralai/devstral-small-2-2512`, unsloth GGUFs on HF. **Most relevant candidate**:
+  zero-shot eval on the 27 public questions, and/or G5 fine-tune base (already
+  tool-call-native, 2x our Nemo base).
+- **Mistral Small 4 (119B MoE, 6.5B active, 256K ctx, Apache 2.0, 2026-03)**: too big
+  for local 31 GB even at Q4 (~65 GB); usable as API teacher only.
+- **Mistral 5 Nano / Flash "NemoChonk"** (open weights released 2026-12-17, 1M ctx):
+  Nano ~6.7B active, single-GPU, fits easily — candidate for fast harness smoke tests
+  or speculative-decoding draft; Flash 422B API-only locally.
+- **Mistral Large 4** (1T params, open weights 2026-10-29): API-only; already our
+  frontier judge/teacher tier.
