@@ -68,17 +68,31 @@ LORA_OUT = HERE / "lora-out"
 MERGED_OUT = HERE / "merged-bf16"
 
 
-def load_base():
-    # bf16 base (24 GB): int8 torchao dequant matmuls are ~50 tok/s fwd+bwd on
-    # this box; native bf16 matmuls are much faster and still fit in the 45.9 GB
-    # visible CUDA window with flash attention + checkpointing.
-    tok = AutoTokenizer.from_pretrained(MODEL, fix_mistral_regex=True)
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL,
-        dtype=torch.bfloat16,
-        device_map="cuda",
-        attn_implementation="sdpa",
-    )
+def load_base(model_path, quant8=False):
+    try:
+        tok = AutoTokenizer.from_pretrained(model_path, fix_mistral_regex=True)
+    except (ValueError, TypeError, KeyError):
+        tok = AutoTokenizer.from_pretrained(model_path)
+    if quant8:
+        # int8 weight-only base via torchao (24B bf16 = 48 GB > 45.9 GB CUDA window).
+        # Slower matmuls (~50 tok/s fwd+bwd) but fits; needed for 24B bases.
+        from torchao.quantization import PerGroup, quantize_
+        model = AutoModelForCausalLM.from_pretrained(
+            model_path,
+            dtype=torch.bfloat16,
+            device_map="cuda",
+            attn_implementation="sdpa",
+        )
+        quantize_(model, PerGroup(128))
+    else:
+        # bf16 base (24 GB for 12B): native bf16 matmuls, fits the 45.9 GB window
+        # with flash attention + checkpointing.
+        model = AutoModelForCausalLM.from_pretrained(
+            model_path,
+            dtype=torch.bfloat16,
+            device_map="cuda",
+            attn_implementation="sdpa",
+        )
     model.config.use_cache = False
     # not a kbit-quantized base: just enable checkpointing (prepare_model_for_kbit_training
     # upcasts norms to fp32 and OOMs the 45.9 GB window)
@@ -94,6 +108,8 @@ def main():
     lora_alpha = int(sys.argv[4]) if len(sys.argv) > 4 else 256
     max_length = int(sys.argv[5]) if len(sys.argv) > 5 else 8192
     suffix = sys.argv[6] if len(sys.argv) > 6 else ""
+    model_path = sys.argv[7] if len(sys.argv) > 7 else MODEL
+    quant8 = len(sys.argv) > 8 and sys.argv[8] == "int8"
     lora_out = HERE / f"lora-out{suffix}"
     merged_out = HERE / f"merged-bf16{suffix}"
     recs = [json.loads(l) for l in open(data_path, encoding="utf-8")]
@@ -102,7 +118,7 @@ def main():
     tools = recs[0]["tools"]
     ds = Dataset.from_list([{"messages": r["messages"], "tools": tools} for r in recs])
 
-    tok, model = load_base()
+    tok, model = load_base(model_path, quant8=quant8)
     print("base quantized; cuda mem:", torch.cuda.memory_allocated() / 1e9, "GB")
 
     lora = LoraConfig(
