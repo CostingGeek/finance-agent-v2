@@ -364,3 +364,25 @@ separate q-fin endorser — avoid unless needed.
   or speculative-decoding draft; Flash 422B API-only locally.
 - **Mistral Large 4** (1T params, open weights 2026-10-29): API-only; already our
   frontier judge/teacher tier.
+
+## 6i. G5 attempt — fine-tune Devstral-Small-2-24B locally (2026-12-19, BLOCKED by hardware)
+
+Goal: G5 = LoRA on Devstral-Small-2-24B-Instruct-2512 (best local zero-shot, G1-D 0.0101/27).
+Box: 32 GB unified RAM, 45.96 GB CUDA window -> 24B bf16 (48 GB) cannot be materialized.
+
+- mistralai HF checkpoint is vLLM-format keys (tok_embeddings/layers.N.attention.wk...);
+  unsloth HF copy (`unsloth/Devstral-Small-2-24B-Instruct-2512`, 49 GB, mistral3 wrapper +
+  ministral3 text_config) downloaded to hf-cache/devstral-small-2-hf.
+- transformers 5.27.1: AutoModelForCausalLM rejects Mistral3Config; Mistral3ForConditionalGeneration
+  loads but hangs on plain load (48 GB bf16 > RAM); quanto Int8 at load works ONLY via the
+  top-level mistral3 wrapper class (25.4 GB CUDA, verified). Ministal3ForCausalLM + quanto
+  quantizes 0 layers (47 GB).
+- torchao int8 post-load: OOM during training (fragmentation; expandable_segments unsupported
+  on win-arm64).
+- quanto int8 (Mistral3ForConditionalGeneration) trained 27/27 steps but loss -> 0 with
+  grad_norm nan (diverged), and adapter save fails: "model is quantized with quanto and is
+  not serializable".
+- Conclusion: 24B fine-tune is not viable on 32 GB. Production local agent = Devstral
+  zero-shot (G1-D, 0.0101). Next lever: DPO on Nemo 12B with judge rationales.
+- quanto + optimum-quanto installed in .venv-train; g3/test_load_devstral.py documents the
+  working load path.

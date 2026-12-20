@@ -74,19 +74,26 @@ def load_base(model_path, quant8=False):
     except (ValueError, TypeError, KeyError):
         tok = AutoTokenizer.from_pretrained(model_path)
     if quant8:
-        # int8 weight-only base via torchao (24B bf16 = 48 GB > 45.9 GB CUDA window).
-        # Slower matmuls (~50 tok/s fwd+bwd) but fits; needed for 24B bases.
-        from torchao.quantization import PerGroup, quantize_
-        model = AutoModelForCausalLM.from_pretrained(
-            model_path,
-            dtype=torch.bfloat16,
-            device_map="cuda",
-            attn_implementation="sdpa",
-        )
-        quantize_(model, PerGroup(128))
+        # 24B base: bf16 = 48 GB > 32 GB RAM / 45.9 GB CUDA window. Use quanto int8
+        # weight-only quantization at load time (quantized on the fly).
+        from transformers import AutoConfig, QuantoConfig
+        cfg = AutoConfig.from_pretrained(model_path)
+        cfg.quantization_config = None  # checkpoint may ship an fp8 config
+        qc = QuantoConfig(weights="int8")
+        try:
+            model = AutoModelForCausalLM.from_pretrained(
+                model_path, config=cfg, dtype=torch.bfloat16, device_map="cuda",
+                attn_implementation="sdpa", quantization_config=qc,
+            )
+        except ValueError:
+            # mistral3 wrapper: quanto only engages on the top-level class
+            from transformers.models.mistral3 import modeling_mistral3 as _m3
+            model = _m3.Mistral3ForConditionalGeneration.from_pretrained(
+                model_path, config=cfg, dtype=torch.bfloat16, device_map="cuda",
+                attn_implementation="sdpa", quantization_config=qc,
+                ignore_mismatched_sizes=True,
+            )
     else:
-        # bf16 base (24 GB for 12B): native bf16 matmuls, fits the 45.9 GB window
-        # with flash attention + checkpointing.
         model = AutoModelForCausalLM.from_pretrained(
             model_path,
             dtype=torch.bfloat16,
