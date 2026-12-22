@@ -420,3 +420,39 @@ Serving: LM Studio f16 KV @ ctx 65536 x parallel 4 thrashes (prompt states 10 GB
 8 GB cache limit, evicted every request). Fixed by direct llama-server on CUDA13 backend
 (g3/serve_tuned.sh): `--cache-type-k/v q8_0 --parallel 1 --ctx-size 65536` -> prefix
 caching engages (12.5k-token prompt prefill 16.8s -> 10.7s on repeat), 28 t/s decode.
+
+## 6l. Session state — end of December 2026 (regroup in January)
+
+### Scoreboard (frontier judge, 27 public questions)
+| Run | mean | notes |
+|---|---|---|
+| G1-D Devstral-Small-2 zero-shot | **0.0101** | best local; production agent |
+| G1-W Nemo base zero-shot | 0.009 | |
+| G4 Nemo+LoRA SFT (66 recs) | 0.000 | all db_fail |
+| G5 answer-level DPO (22 pairs) | 0.000 | all db_fail |
+| G6 trajectory-level DPO (28 pairs) | 0.000 | all db_fail; Nemo answers wrong question (q001 AAPL vs CRWD) |
+
+### Working setup (verified)
+- LM Studio runtime: `llama.cpp-win-arm64-nvidia-cuda13@2.89.0` (selected via
+  `lms runtime select`), else CPU-only at 12.8 t/s. CUDA: 33.7 t/s.
+- Tuned serving (KV thrash fix): direct llama-server `g3/serve_tuned.sh` on port 1235,
+  `--cache-type-k/v q8_0 --parallel 1 --ctx-size 65536 --n-gpu-layers 999`.
+  Eval with CUSTOM_ENDPOINT=http://127.0.0.1:1235/v1. Prefix caching verified.
+- Training: `.venv-train/Scripts/python.exe` (torch 2.11 cu128, trl 1.20 DPOTrainer).
+  USE_HUB_KERNELS=NO required (triton missing on win-arm64). datasets map forced
+  in-process (Windows spawn crash). SDPA masked fallback in g3/train_lora.py.
+  Merge in a fresh process (g3/merge_dpo.py) — in-trainer merge OOMs.
+- Disk: keep an eye on D: (was 100% full; removed Devstral HF caches ~98 GB).
+
+### Key files
+- DPO: g3/build_dpo_pairs.py, g3/build_dpo_traj_pairs.py, g3/train_dpo.py, g3/merge_dpo.py
+- Models: g3/lora-out-dpo(-dpo2), merged-bf16-dpo(-dpo2), nemo-dpo-q4km / nemo-dpo2-q4km in LM Studio
+- Results: results/g{4,5,6}-*, results/g1d-*; summaries results/g5-summary.md, g6-summary.md
+
+### Open items for January
+- Tavily credits reset Jan 1; Mistral API has ~$50 credit left.
+- Regenerate teacher trajectories (g3/synthetic_questions_b3_retry.txt + warm disk cache).
+- Consider: bigger SFT/DPO data scale, or accept Devstral zero-shot as local ceiling and
+  benchmark a frontier API model as upper bound.
+- Mistral 5 Nano (NemoChonk 95B-A7B MoE) released 2026-12-17: too big to serve locally
+  (53 GB q4 > 45.96 GB window); possible cheap API teacher/judge (6.7B active).
