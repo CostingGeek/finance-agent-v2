@@ -386,3 +386,37 @@ Box: 32 GB unified RAM, 45.96 GB CUDA window -> 24B bf16 (48 GB) cannot be mater
   zero-shot (G1-D, 0.0101). Next lever: DPO on Nemo 12B with judge rationales.
 - quanto + optimum-quanto installed in .venv-train; g3/test_load_devstral.py documents the
   working load path.
+
+## 6j. LM Studio runtime: CPU vs GPU on RTX Spark N1X (2026-12-20, SOLVED)
+
+Symptom: llama-server at 100%+ CPU, nvidia-smi 0-1% util during inference; server
+loaded with --n-gpu-layers 0 and --ctx-size 8192 after a reboot.
+
+Root cause: LM Studio was using the plain `llama.cpp-win-arm64` backend (CPU-only:
+ggml-cpu.dll, no CUDA). The NVIDIA backend `llama.cpp-win-arm64-nvidia-cuda13` was
+installed but NOT selected. Fix: `lms runtime select llama.cpp-win-arm64-nvidia-cuda13@2.89.0`,
+then reload with `lms load <model> --gpu max -c 65536 -y`.
+
+Measured (nemo-g4-q4km, 12B q4_k_m, 2000-token essay):
+- CPU backend: ~12.8 t/s sustained, GPU 1% util. (Earlier "24.75 t/s" logs were CPU too —
+  Grace 20-core CPU + unified memory bandwidth.)
+- CUDA13 backend: 33.7 t/s, GPU 92-94% util, 18.1 GB resident. ~2.6x faster.
+
+Also: server context must be set at load time (-c 65536); CUSTOM_CONTEXT_WINDOW only
+reaches the client. With ctx 8192, long prompts fail ("request exceeds context size").
+
+G5 DPO runbook: g3/build_dpo_pairs.py (pairs from teacher SFT + model rejects on
+synthetic questions), g3/train_dpo.py (TRL DPOTrainer, ref via adapter-disable,
+beta 0.1, lr 5e-6), reject generation via logs/g5-reject2 on nemo-g4-q4km.
+
+## 6k. G6 trajectory-DPO + KV-thrashing fix (2026-12-21)
+
+G6 (28 full-transcript DPO pairs, 2 ep, 8192tok): frontier judge 0.0000/27, all db_fail.
+Root cause visible in answers: Nemo 12B answers the WRONG question (q001: AAPL price
+instead of CRWD). All Nemo runs share this grounding failure (G1-W 0.009, G4/G5/G6 0.000);
+Devstral-Small-2 zero-shot stays the best local agent (0.0101).
+
+Serving: LM Studio f16 KV @ ctx 65536 x parallel 4 thrashes (prompt states 10 GB >
+8 GB cache limit, evicted every request). Fixed by direct llama-server on CUDA13 backend
+(g3/serve_tuned.sh): `--cache-type-k/v q8_0 --parallel 1 --ctx-size 65536` -> prefix
+caching engages (12.5k-token prompt prefill 16.8s -> 10.7s on repeat), 28 t/s decode.
